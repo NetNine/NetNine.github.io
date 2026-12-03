@@ -1,0 +1,2094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>NetNine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-tertiary: #1e1f22;
+    --bg-secondary: #2b2d31;
+    --bg-primary: #313338;
+    --bg-card: #232428;
+    --bg-modifier-hover: rgba(78, 80, 88, 0.3);
+    --bg-modifier-selected: rgba(78, 80, 88, 0.6);
+    --channeltextarea-bg: #383a40;
+    --text-normal: #dbdee1;
+    --text-muted: #949ba4;
+    --header-primary: #f2f3f5;
+    --header-secondary: #b5bac1;
+    --brand: #5865f2;
+    --brand-hover: #4752c4;
+    --green: #23a55a;
+    --yellow: #f0b232;
+    --red: #da373c;
+    --border-subtle: #1f2023;
+    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background-color: var(--bg-tertiary);
+    color: var(--text-normal);
+    font-family: var(--font-display);
+    font-size: 15px;
+    line-height: 1.375;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: #2b2d31; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb { background: #1a1b1e; border-radius: 4px; }
+
+  .fullscreen-gate {
+    position: fixed; inset: 0; z-index: 9999;
+    background: #1e1f22;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  .hidden { display: none !important; }
+
+  .auth-box {
+    width: 100%; max-width: 440px;
+    background: var(--bg-primary);
+    border-radius: 6px;
+    padding: 32px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  .auth-header { text-align: center; margin-bottom: 20px; }
+  .auth-header h1 { color: var(--header-primary); font-size: 24px; font-weight: 700; margin-bottom: 6px; }
+  .auth-header p { color: var(--header-secondary); font-size: 14px; }
+
+  .form-group { margin-bottom: 15px; }
+  .form-label {
+    display: flex; justify-content: space-between;
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.03em; color: var(--header-secondary);
+    margin-bottom: 6px;
+  }
+  .form-input, .form-textarea, .form-select {
+    width: 100%; background: var(--bg-tertiary);
+    border: 1px solid #141517; border-radius: 4px;
+    color: var(--text-normal); font-family: var(--font-display);
+    font-size: 14px; padding: 10px 12px; outline: none;
+    transition: border-color 0.15s;
+  }
+  .form-input:focus, .form-textarea:focus, .form-select:focus { border-color: var(--brand); }
+  .form-textarea { resize: none; height: 76px; }
+
+  .btn-primary {
+    width: 100%; background: var(--brand); color: #fff;
+    border: none; border-radius: 4px; padding: 11px 16px;
+    font-family: var(--font-display); font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: background 0.15s;
+  }
+  .btn-primary:hover { background: var(--brand-hover); }
+  .btn-secondary {
+    background: #4e5058; color: #fff; border: none; border-radius: 4px;
+    padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .btn-secondary:hover { background: #6d6f78; }
+  .btn-danger {
+    background: var(--red); color: #fff; border: none; border-radius: 4px;
+    padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .btn-danger:hover { background: #b52b30; }
+  .btn-success {
+    background: var(--green); color: #fff; border: none; border-radius: 4px;
+    padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+
+  .auth-switch { margin-top: 14px; font-size: 13px; color: var(--text-muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .auth-switch a { color: #00a8fc; text-decoration: none; cursor: pointer; font-weight: 500; }
+  .auth-switch a:hover { text-decoration: underline; }
+
+  .status-alert {
+    padding: 10px 12px; border-radius: 4px; font-size: 13px;
+    margin-bottom: 16px; line-height: 1.4;
+  }
+  .alert-error { background: rgba(218, 55, 60, 0.15); border: 1px solid var(--red); color: #f8a5a7; }
+  .alert-info { background: rgba(88, 101, 242, 0.15); border: 1px solid var(--brand); color: #c9cdfb; }
+
+  .state-card {
+    max-width: 470px; text-align: center; background: var(--bg-secondary);
+    padding: 36px 28px; border-radius: 8px; border: 1px solid #1f2023;
+    position: relative;
+  }
+  .state-badge {
+    display: inline-block; padding: 4px 10px; border-radius: 12px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.05em; margin-bottom: 14px;
+  }
+  .badge-maint { background: rgba(240, 178, 50, 0.18); color: var(--yellow); }
+  .badge-dead { background: rgba(218, 55, 60, 0.18); color: var(--red); }
+
+  .app-shell { display: flex; flex-direction: column; height: 100vh; width: 100vw; }
+
+  .top-banner {
+    background: var(--brand); color: #fff;
+    padding: 8px 16px; font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    position: relative; z-index: 50; flex-shrink: 0;
+  }
+  .top-banner .banner-close {
+    position: absolute; right: 14px; background: none; border: none;
+    color: rgba(255,255,255,0.85); font-size: 18px; cursor: pointer;
+    line-height: 1; padding: 2px 6px;
+  }
+
+  .workspace { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+
+  .server-rail {
+    width: 72px; background: var(--bg-tertiary);
+    display: flex; flex-direction: column; align-items: center;
+    padding: 12px 0; gap: 8px; flex-shrink: 0; overflow-y: auto;
+  }
+  .server-pill {
+    width: 48px; height: 48px; border-radius: 24px;
+    background: var(--bg-primary); color: var(--header-primary);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 15px; position: relative;
+    cursor: pointer; transition: all 0.15s; flex-shrink: 0;
+    user-select: none;
+  }
+  .server-pill:hover, .server-pill.active {
+    border-radius: 16px; background: var(--brand); color: #fff;
+  }
+  .server-pill.active::before {
+    content: ''; position: absolute; left: -12px; width: 4px; height: 36px;
+    background: #fff; border-radius: 0 4px 4px 0;
+  }
+  .server-pill.home-pill { background: #3b428c; }
+  .server-pill.home-pill.active, .server-pill.home-pill:hover { background: var(--brand); }
+  .server-pill.utility-btn { color: var(--green); font-size: 20px; font-weight: 500; }
+  .server-pill.utility-btn:hover { background: var(--green); color: #fff; }
+  .rail-divider { width: 32px; height: 2px; background: #35363c; border-radius: 1px; margin: 2px 0; flex-shrink: 0; }
+
+  .channel-sidebar {
+    width: 240px; background: var(--bg-secondary);
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .server-header {
+    height: 48px; padding: 0 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-weight: 700; font-size: 15px; color: var(--header-primary);
+    border-bottom: 1px solid var(--border-subtle);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+  }
+  .server-header-actions { display: flex; gap: 4px; }
+  .channel-list { flex: 1; padding: 12px 8px; overflow-y: auto; }
+  .category-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 8px;
+  }
+  .category-label {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    color: var(--text-muted); letter-spacing: 0.02em;
+  }
+  .channel-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 10px; border-radius: 4px; margin-bottom: 2px;
+    color: var(--text-muted); font-weight: 500; font-size: 14px; cursor: pointer;
+  }
+  .channel-item:hover { background: var(--bg-modifier-hover); color: var(--header-secondary); }
+  .channel-item.active { background: var(--bg-modifier-selected); color: var(--header-primary); }
+  .channel-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .channel-left span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .channel-hash { color: var(--text-muted); font-size: 18px; font-weight: 400; }
+
+  .user-dock {
+    height: 52px; background: #232428; padding: 0 8px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .dock-user-info {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 6px; border-radius: 4px; cursor: pointer;
+    min-width: 0; flex: 1;
+  }
+  .dock-user-info:hover { background: var(--bg-modifier-hover); }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 13px; color: #fff;
+    position: relative; flex-shrink: 0;
+  }
+  .status-dot {
+    position: absolute; bottom: -1px; right: -1px;
+    width: 10px; height: 10px; border-radius: 50%;
+    border: 2px solid #232428;
+  }
+  .dot-online { background: var(--green); }
+  .dot-offline { background: #80848e; }
+  .dock-names { min-width: 0; }
+  .dock-display { font-size: 13px; font-weight: 600; color: var(--header-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dock-handle { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dock-actions { display: flex; gap: 2px; }
+  .icon-btn {
+    background: none; border: none; color: var(--header-secondary);
+    width: 30px; height: 30px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 15px;
+  }
+  .icon-btn:hover { background: var(--bg-modifier-hover); color: var(--header-primary); }
+
+  .chat-main {
+    flex: 1; background: var(--bg-primary);
+    display: flex; flex-direction: column; min-width: 0;
+  }
+  .chat-header {
+    height: 48px; padding: 0 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border-subtle);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    flex-shrink: 0;
+  }
+  .chat-header-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .chat-title { font-weight: 700; color: var(--header-primary); font-size: 15px; white-space: nowrap; }
+  .chat-topic { color: var(--text-muted); font-size: 13px; border-left: 1px solid #3f4147; padding-left: 10px; margin-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mobile-menu-btn { display: none; background: none; border: none; color: var(--header-primary); font-size: 20px; cursor: pointer; margin-right: 4px; }
+
+  .messages-container {
+    flex: 1; overflow-y: auto; padding: 16px 0 24px 0;
+    display: flex; flex-direction: column;
+  }
+  .welcome-banner { padding: 16px 16px 20px 16px; border-bottom: 1px solid #3f4147; margin: 0 16px 12px 16px; }
+  .welcome-hash {
+    width: 60px; height: 60px; border-radius: 50%; background: #41434a;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px; font-weight: 700; color: #fff; margin-bottom: 12px;
+  }
+  .welcome-banner h2 { font-size: 26px; font-weight: 700; color: var(--header-primary); margin-bottom: 6px; }
+  .welcome-banner p { color: var(--text-muted); font-size: 14px; }
+
+  .rules-card {
+    margin: 0 16px 16px 16px; background: var(--bg-secondary);
+    border: 1px solid var(--border-subtle); border-left: 4px solid var(--brand);
+    border-radius: 6px; padding: 20px;
+  }
+  .rules-card h3 { color: var(--header-primary); font-size: 17px; margin-bottom: 10px; }
+  .rules-card pre {
+    font-family: var(--font-display); white-space: pre-wrap;
+    color: var(--text-normal); font-size: 14px; line-height: 1.55;
+  }
+
+  .reports-hub {
+    margin: 0 16px 16px 16px; background: var(--bg-secondary);
+    border: 1px solid var(--border-subtle); border-radius: 6px; padding: 20px;
+  }
+  .reports-hub h3 { color: var(--header-primary); font-size: 17px; margin-bottom: 6px; }
+  .reports-hub p { color: var(--text-muted); font-size: 13px; margin-bottom: 14px; }
+  .reports-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+
+  .msg-row {
+    padding: 2px 16px 2px 72px; position: relative;
+    min-height: 22px; word-wrap: break-word;
+  }
+  .msg-row:hover { background: rgba(4, 4, 5, 0.08); }
+  .msg-row:hover .msg-actions { display: flex; }
+  .msg-row.msg-group-start { margin-top: 14px; padding-top: 4px; }
+  .msg-avatar {
+    position: absolute; left: 16px; top: 4px;
+    width: 40px; height: 40px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 15px; color: #fff;
+  }
+  .msg-header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 2px; }
+  .msg-author { font-weight: 600; font-size: 15px; color: var(--header-primary); }
+  .badge-shielded {
+    background: rgba(88, 101, 242, 0.25); color: #a3abff;
+    font-size: 10px; font-weight: 700; padding: 1px 6px;
+    border-radius: 3px; text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  .badge-trusted {
+    background: rgba(35, 165, 90, 0.22); color: #57f287;
+    font-size: 10px; font-weight: 700; padding: 1px 6px;
+    border-radius: 3px; text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  .badge-anywhere {
+    background: rgba(0, 168, 252, 0.22); color: #5ce1e6;
+    font-size: 10px; font-weight: 700; padding: 1px 6px;
+    border-radius: 3px; text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  .badge-dev {
+    background: #5865f2; color: #fff;
+    font-size: 10px; font-weight: 700; padding: 1px 6px;
+    border-radius: 3px; text-transform: uppercase;
+  }
+  .badge-role {
+    font-size: 10px; font-weight: 700; padding: 1px 6px;
+    border-radius: 3px; text-transform: uppercase;
+  }
+  .msg-time { font-size: 11px; color: var(--text-muted); }
+  .msg-text { color: var(--text-normal); font-size: 15px; line-height: 1.375; white-space: pre-wrap; }
+  .msg-actions {
+    display: none; position: absolute; right: 16px; top: -8px;
+    background: var(--bg-secondary); border: 1px solid var(--border-subtle);
+    border-radius: 4px; padding: 2px; gap: 2px;
+  }
+  .msg-act-btn {
+    background: none; border: none; color: var(--header-secondary);
+    font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 3px; cursor: pointer;
+  }
+  .msg-act-btn:hover { background: var(--bg-modifier-hover); color: #fff; }
+
+  .chat-input-wrapper { padding: 0 16px 24px 16px; flex-shrink: 0; }
+  .chat-input-box {
+    background: var(--channeltextarea-bg); border-radius: 8px;
+    padding: 0 16px; display: flex; align-items: center; gap: 12px;
+    min-height: 44px;
+  }
+  .chat-input-box input {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: var(--text-normal); font-family: var(--font-display);
+    font-size: 15px; padding: 11px 0;
+  }
+  .chat-input-box input::placeholder { color: #6d6f78; }
+  .send-btn {
+    background: none; border: none; color: var(--header-secondary);
+    font-weight: 600; font-size: 13px; cursor: pointer; padding: 6px 10px;
+    border-radius: 4px;
+  }
+  .send-btn:hover { background: var(--brand); color: #fff; }
+  .mute-notice {
+    background: rgba(218, 55, 60, 0.14); border: 1px solid rgba(218, 55, 60, 0.4);
+    color: #f38688; padding: 10px 14px; border-radius: 8px;
+    font-size: 13px; font-weight: 500; text-align: center;
+  }
+
+  .members-sidebar {
+    width: 240px; background: var(--bg-secondary);
+    padding: 16px 8px; overflow-y: auto; flex-shrink: 0;
+  }
+  .member-group-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    color: var(--text-muted); padding: 8px 8px 4px 8px; letter-spacing: 0.02em;
+  }
+  .member-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 8px; border-radius: 4px; cursor: pointer;
+  }
+  .member-item:hover { background: var(--bg-modifier-hover); }
+  .member-item.offline { opacity: 0.45; }
+  .member-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .member-name { font-size: 14px; font-weight: 500; color: var(--header-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1000; padding: 16px;
+  }
+  .modal-card {
+    background: var(--bg-primary); width: 100%; max-width: 500px;
+    border-radius: 6px; overflow: hidden; box-shadow: 0 8px 28px rgba(0,0,0,0.55);
+    max-height: 90vh; display: flex; flex-direction: column;
+  }
+  .modal-body { padding: 20px; overflow-y: auto; }
+  .modal-title { font-size: 18px; font-weight: 700; color: var(--header-primary); margin-bottom: 6px; }
+  .modal-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 16px; }
+  .modal-footer {
+    background: var(--bg-secondary); padding: 14px 20px;
+    display: flex; justify-content: flex-end; gap: 10px; flex-shrink: 0;
+  }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--bg-secondary); padding: 12px; border-radius: 5px;
+    margin-bottom: 12px; border: 1px solid var(--border-subtle);
+  }
+  .rank-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--bg-tertiary); padding: 4px 8px; border-radius: 4px;
+    font-size: 12px; margin: 2px;
+  }
+  .discover-card {
+    background: var(--bg-secondary); border: 1px solid var(--border-subtle);
+    border-radius: 6px; padding: 12px 14px; margin-bottom: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+
+  @media (max-width: 820px) {
+    .members-sidebar { display: none; }
+  }
+  @media (max-width: 640px) {
+    .channel-sidebar {
+      position: fixed; top: 0; bottom: 0; left: 72px; z-index: 200;
+      transform: translateX(-140%); transition: transform 0.2s;
+    }
+    .channel-sidebar.open { transform: translateX(0); }
+    .mobile-menu-btn { display: inline-block; }
+    .chat-topic { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="gate-killswitch" class="fullscreen-gate hidden">
+  <div class="state-card">
+    <div class="state-badge badge-dead">Connection Terminated</div>
+    <h1 style="color:var(--header-primary); font-size:22px; margin-bottom:8px;">Unable to Connect to Server</h1>
+    <p style="color:var(--text-muted); font-size:14px;">All client connections have been disabled by the administrator. Please check back later.</p>
+  </div>
+</div>
+
+<div id="gate-maintenance" class="fullscreen-gate hidden">
+  <div class="state-card">
+    <div class="state-badge badge-maint">Scheduled Maintenance</div>
+    <h1 style="color:var(--header-primary); font-size:22px; margin-bottom:8px;">Servers Down for Maintenance</h1>
+    <p id="maint-reason" style="color:var(--text-muted); font-size:14px;">We are currently applying updates to NetNine. Service will resume shortly.</p>
+  </div>
+</div>
+
+<div id="gate-deleted-notice" class="fullscreen-gate hidden">
+  <div class="state-card" style="border-color: var(--red);">
+    <button onclick="dismissAdminDeletionNotice()" style="position:absolute; top:12px; right:14px; background:none; border:none; color:var(--text-muted); font-size:20px; cursor:pointer;" title="Dismiss">&times;</button>
+    <div class="state-badge badge-dead">Account Deleted</div>
+    <h1 style="color:var(--header-primary); font-size:22px; margin-bottom:8px;">Your Account Was Removed</h1>
+    <p id="deleted-reason-text" style="color:var(--text-normal); font-size:14px; margin-bottom:18px;"></p>
+    <button class="btn-secondary" onclick="dismissAdminDeletionNotice()">Close</button>
+  </div>
+</div>
+
+<div id="gate-pending-deletion" class="fullscreen-gate hidden">
+  <div class="state-card" style="border-color: var(--red);">
+    <div class="state-badge badge-dead">Scheduled For Deletion</div>
+    <h1 style="color:var(--header-primary); font-size:22px; margin-bottom:8px;">Account Access Locked</h1>
+    <p id="pending-del-desc" style="color:var(--text-normal); font-size:14px; margin-bottom:20px;">Your account is scheduled for permanent deletion. You cannot access NetNine unless you reinstate it now.</p>
+    <div style="display:flex; gap:10px; justify-content:center;">
+      <button class="btn-success" onclick="reinstateSelfAccount()">Reinstate Account</button>
+      <button class="btn-secondary" onclick="logoutUser(true)">Back to Login</button>
+    </div>
+  </div>
+</div>
+
+<div id="gate-locked" class="fullscreen-gate hidden">
+  <div class="state-card">
+    <div id="locked-badge" class="state-badge badge-maint">Pending Approval</div>
+    <h1 id="locked-title" style="color:var(--header-primary); font-size:22px; margin-bottom:8px;">Access Request Submitted</h1>
+    <p id="locked-desc" style="color:var(--text-muted); font-size:14px; margin-bottom:20px;">Your account is waiting for administrator approval. Check back once approved.</p>
+    <button class="btn-secondary" onclick="logoutUser()">Back to Login</button>
+  </div>
+</div>
+
+<div id="gate-auth" class="fullscreen-gate">
+  <div class="auth-box">
+    <div class="auth-header">
+      <h1 id="auth-title">Welcome back!</h1>
+      <p id="auth-subtitle">Sign in to NetNine to continue.</p>
+    </div>
+
+    <div id="auth-alert" class="status-alert hidden"></div>
+
+    <form id="login-form" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input type="text" id="login-user" class="form-input" autocomplete="off" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" id="login-pass" class="form-input" required />
+      </div>
+      <button type="submit" id="login-btn" class="btn-primary">Log In</button>
+      <div class="auth-switch">
+        <span>Need an account? <a onclick="toggleAuthMode('signup')">Request Access</a></span>
+        <a onclick="toggleAuthMode('forgot')">Forgot Password?</a>
+      </div>
+    </form>
+
+    <form id="signup-form" class="hidden" onsubmit="handleSignup(event)">
+      <div class="form-group">
+        <label class="form-label">Username (Login Handle)</label>
+        <input type="text" id="reg-user" class="form-input" placeholder="e.g. alex_k" maxlength="20" autocomplete="off" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" id="reg-pass" class="form-input" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">
+          <span>Who are you? (Intro Note)</span>
+          <span id="note-counter">0/100</span>
+        </label>
+        <textarea id="reg-note" class="form-textarea" maxlength="100" placeholder="Tell the admin who you are..." oninput="updateCounter()" required></textarea>
+      </div>
+      <button type="submit" id="signup-btn" class="btn-primary">Submit Access Request</button>
+      <div class="auth-switch">
+        <span>Already approved? <a onclick="toggleAuthMode('login')">Log In</a></span>
+      </div>
+    </form>
+
+    <form id="forgot-form" class="hidden" onsubmit="handlePasswordResetRequest(event)">
+      <div class="form-group">
+        <label class="form-label">Your Username</label>
+        <input type="text" id="forgot-user" class="form-input" autocomplete="off" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Explanation for Password Reset</label>
+        <textarea id="forgot-reason" class="form-textarea" maxlength="200" placeholder="Explain to the admin why you need a password reset..." required></textarea>
+      </div>
+      <button type="submit" id="forgot-btn" class="btn-primary">Submit Password Reset Request</button>
+      <div class="auth-switch">
+        <a onclick="toggleAuthMode('login')">Back to Log In</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="app-shell" class="app-shell hidden">
+  <div id="top-banner" class="top-banner hidden">
+    <span id="top-banner-text"></span>
+    <button class="banner-close" onclick="dismissBanner()" title="Dismiss">&times;</button>
+  </div>
+
+  <div class="workspace">
+    <div id="server-rail" class="server-rail"></div>
+
+    <div id="channel-sidebar" class="channel-sidebar">
+      <div class="server-header">
+        <span id="current-server-name" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">NetNine Home</span>
+        <div class="server-header-actions">
+          <button id="btn-server-settings" class="icon-btn hidden" onclick="openServerSettingsModal()" title="Server Settings, Whitelist & Ranks">⚙️</button>
+          <button id="btn-leave-server" class="icon-btn hidden" onclick="leaveCurrentServer()" title="Leave Server" style="color:#f38688;">🚪</button>
+          <button class="mobile-menu-btn" onclick="toggleMobileDrawer()" style="font-size:18px;">&times;</button>
+        </div>
+      </div>
+
+      <div class="channel-list">
+        <div class="category-row">
+          <span class="category-label">Text Channels</span>
+          <button id="btn-add-channel" class="icon-btn hidden" style="width:20px; height:20px; font-size:16px;" onclick="createNewChannel()" title="Create Channel">+</button>
+        </div>
+        <div id="channel-items"></div>
+      </div>
+
+      <div class="user-dock">
+        <div class="dock-user-info" onclick="openProfileModal()" title="User Settings">
+          <div id="dock-avatar" class="avatar" style="background:#5865f2;">
+            <span id="dock-initials">U</span>
+            <span class="status-dot dot-online"></span>
+          </div>
+          <div class="dock-names">
+            <div id="dock-display" class="dock-display">User</div>
+            <div id="dock-handle" class="dock-handle">@username</div>
+          </div>
+        </div>
+        <div class="dock-actions">
+          <button class="icon-btn" onclick="openProfileModal()" title="User Settings">⚙️</button>
+          <button class="icon-btn" onclick="logoutUser()" title="Log Out" style="color:#f38688;">⏻</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-main">
+      <div class="chat-header">
+        <div class="chat-header-left">
+          <button class="mobile-menu-btn" onclick="toggleMobileDrawer()">☰</button>
+          <span class="channel-hash">#</span>
+          <span id="chat-title" class="chat-title">rules</span>
+          <span id="chat-topic" class="chat-topic">NetNine Official Rules</span>
+        </div>
+        <div id="invite-code-pill" style="font-family:var(--font-mono); font-size:11px; color:var(--text-muted); cursor:pointer;" onclick="copyInviteCode()" title="Click to copy server invite code"></div>
+      </div>
+
+      <div id="messages-container" class="messages-container">
+        <div class="welcome-banner">
+          <div class="welcome-hash">#</div>
+          <h2 id="welcome-title">Welcome to #rules!</h2>
+          <p id="welcome-desc">This is the start of the #rules channel.</p>
+        </div>
+
+        <div id="rules-block" class="rules-card hidden">
+          <h3>📜 NetNine Official Rules</h3>
+          <pre id="rules-text-content"></pre>
+        </div>
+
+        <div id="reports-block" class="reports-hub hidden">
+          <h3>📮 Reports & Suggestions</h3>
+          <p>Submissions go directly to the NetNine moderation team. Please do not spam this section (Rule 12).</p>
+          <div class="reports-btns">
+            <button class="btn-danger" onclick="openTicketModal('report')">🚨 Report an Issue</button>
+            <button class="btn-primary" style="width:auto;" onclick="openTicketModal('suggestion')">💡 Suggest an Idea</button>
+          </div>
+        </div>
+
+        <div id="messages-list"></div>
+      </div>
+
+      <div class="chat-input-wrapper">
+        <div id="mute-banner" class="mute-notice hidden"></div>
+        <form id="chat-form" class="chat-input-box" onsubmit="sendMessage(event)">
+          <input type="text" id="msg-input" placeholder="Message #general" autocomplete="off" maxlength="1500" />
+          <button type="submit" class="send-btn">Send</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="members-sidebar">
+      <div id="online-count" class="member-group-title">Online — 0</div>
+      <div id="online-members"></div>
+      <div id="offline-count" class="member-group-title" style="margin-top:16px;">Offline — 0</div>
+      <div id="offline-members"></div>
+    </div>
+  </div>
+</div>
+
+<!-- User Settings Modal -->
+<div id="profile-modal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-body">
+      <div class="modal-title">User Settings</div>
+      <div class="modal-sub">Manage your display name, privilege badges, global chat access, and account status.</div>
+      <div id="profile-alert" class="status-alert hidden"></div>
+
+      <div id="shield-toggle-box" class="toggle-row hidden">
+        <div>
+          <strong style="color:var(--header-primary); font-size:14px;">🛡️ Shielded Tag</strong>
+          <div style="font-size:12px; color:var(--text-muted);">Display your Shielded badge next to your name</div>
+        </div>
+        <input type="checkbox" id="prof-shield-check" style="width:20px; height:20px; cursor:pointer;" onchange="toggleShieldTag(this.checked)" />
+      </div>
+
+      <div id="trusted-toggle-box" class="toggle-row hidden">
+        <div>
+          <strong style="color:var(--header-primary); font-size:14px;">⭐ Trusted Tag</strong>
+          <div style="font-size:12px; color:var(--text-muted);">Display your Trusted badge next to your name</div>
+        </div>
+        <input type="checkbox" id="prof-trusted-check" style="width:20px; height:20px; cursor:pointer;" onchange="toggleTrustedTag(this.checked)" />
+      </div>
+
+      <div id="chat-anywhere-toggle-box" class="toggle-row hidden">
+        <div>
+          <strong style="color:var(--header-primary); font-size:14px;">🌐 Chat Anywhere Access</strong>
+          <div style="font-size:12px; color:var(--text-muted);">Bypass whitelist & display Chat Anywhere badge</div>
+        </div>
+        <input type="checkbox" id="prof-anywhere-check" style="width:20px; height:20px; cursor:pointer;" onchange="toggleChatAnywhereSelf(this.checked)" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Current Display Name</label>
+        <input type="text" id="prof-current" class="form-input" disabled />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Request New Display Name</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="prof-new-name" class="form-input" maxlength="24" placeholder="Enter desired display name" />
+          <button type="button" class="btn-primary" style="width:auto; white-space:nowrap;" onclick="submitNameChange()">Request</button>
+        </div>
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border-subtle); margin:16px 0;" />
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <strong style="color:#f38688; font-size:13px;">Delete Account</strong>
+          <div style="font-size:11px; color:var(--text-muted);">Removes access & purges messages with a 7-day reinstate window.</div>
+        </div>
+        <button type="button" class="btn-danger" onclick="requestSelfAccountDeletion()">Delete Account</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" onclick="closeModal('profile-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Discover Servers Modal -->
+<div id="discover-modal" class="modal-backdrop hidden">
+  <div class="modal-card" style="max-width:560px;">
+    <div class="modal-body">
+      <div class="modal-title">🧭 Discover NetNine Servers</div>
+      <div class="modal-sub">Browse public communities or enter a private invite code below.</div>
+      <div id="discover-alert" class="status-alert hidden"></div>
+
+      <div class="form-group">
+        <label class="form-label">Join by Invite Code</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="discover-code-input" class="form-input" placeholder="e.g. srv_1730000000" />
+          <button type="button" class="btn-primary" style="width:auto;" onclick="joinServerByCode(document.getElementById('discover-code-input').value)">Join</button>
+        </div>
+      </div>
+
+      <div class="form-label" style="margin-top:14px;">Public & Featured Servers</div>
+      <div id="discover-list"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" onclick="closeModal('discover-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Create Server Modal -->
+<div id="create-server-modal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-body">
+      <div class="modal-title">Create a Server</div>
+      <div class="modal-sub">Build your own community with custom channels, whitelist privacy, and mod ranks.</div>
+      <div class="form-group">
+        <label class="form-label">Server Name</label>
+        <input type="text" id="new-srv-name" class="form-input" maxlength="30" placeholder="e.g. Late Night Squad" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Server Icon Initials (2-3 chars)</label>
+        <input type="text" id="new-srv-icon" class="form-input" maxlength="3" placeholder="e.g. LNS" />
+      </div>
+      <div class="toggle-row" style="margin-bottom:0;">
+        <div>
+          <strong style="color:var(--header-primary); font-size:13px;">🔒 Whitelist Only</strong>
+          <div style="font-size:11px; color:var(--text-muted);">Hide from Discover & require username whitelist to join</div>
+        </div>
+        <input type="checkbox" id="new-srv-whitelist" style="width:18px; height:18px; cursor:pointer;" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" onclick="closeModal('create-server-modal')">Cancel</button>
+      <button type="button" class="btn-primary" style="width:auto;" onclick="createServer()">Create Server</button>
+    </div>
+  </div>
+</div>
+
+<!-- Server Settings, Whitelist, Ranks & Delete Modal -->
+<div id="server-settings-modal" class="modal-backdrop hidden">
+  <div class="modal-card" style="max-width:560px;">
+    <div class="modal-body">
+      <div class="modal-title" id="srv-settings-title">Server Settings</div>
+      <div class="modal-sub">Manage server name, whitelist privacy, custom moderators, and ranks.</div>
+
+      <div class="form-group">
+        <label class="form-label">Server Name</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="edit-srv-name" class="form-input" maxlength="30" />
+          <button type="button" class="btn-primary" style="width:auto;" onclick="saveServerName()">Save</button>
+        </div>
+      </div>
+
+      <div id="srv-whitelist-section">
+        <div class="toggle-row">
+          <div>
+            <strong style="color:var(--header-primary); font-size:13px;">🔒 Whitelist Only Mode</strong>
+            <div style="font-size:11px; color:var(--text-muted);">Only whitelisted users (or global bypass staff) can join</div>
+          </div>
+          <input type="checkbox" id="edit-srv-whitelist" style="width:18px; height:18px; cursor:pointer;" onchange="toggleServerWhitelist(this.checked)" />
+        </div>
+
+        <div id="whitelist-manager-box" class="form-group">
+          <label class="form-label">Add Username to Whitelist</label>
+          <div style="display:flex; gap:8px; margin-bottom:8px;">
+            <input type="text" id="whitelist-add-user" class="form-input" placeholder="e.g. alex_k" />
+            <button type="button" class="btn-primary" style="width:auto;" onclick="addWhitelistUser()">Add</button>
+          </div>
+          <div id="srv-whitelist-chips"></div>
+        </div>
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border-subtle); margin:14px 0;" />
+      <div class="form-label">Create Custom Mod / Member Rank</div>
+      <div style="display:grid; grid-template-columns: 1fr 90px; gap:8px; margin-bottom:8px;">
+        <input type="text" id="rank-name" class="form-input" placeholder="Rank Name (e.g. Moderator, VIP)" maxlength="20" />
+        <input type="color" id="rank-color" class="form-input" value="#5865f2" style="height:40px; padding:4px;" />
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:10px; font-size:12px; margin-bottom:10px;">
+        <label><input type="checkbox" id="perm-manage" /> Manage Channels/Whitelist/Ranks</label>
+        <label><input type="checkbox" id="perm-mod" /> Mod (Mute/Kick/Ban)</label>
+      </div>
+      <button type="button" class="btn-primary" style="margin-bottom:14px;" onclick="createServerRank()">Add Rank</button>
+
+      <div class="form-label">Existing Ranks</div>
+      <div id="srv-ranks-list"></div>
+
+      <div id="delete-server-zone" class="hidden">
+        <hr style="border:none; border-top:1px solid var(--border-subtle); margin:16px 0;" />
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <strong style="color:#f38688; font-size:13px;">Delete Server</strong>
+            <div style="font-size:11px; color:var(--text-muted);">Removes this server for everyone immediately.</div>
+          </div>
+          <button type="button" class="btn-danger" onclick="softDeleteCurrentServer()">Delete Server</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" onclick="closeModal('server-settings-modal')">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Member Moderation & Rank Modal -->
+<div id="member-modal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-body">
+      <div class="modal-title" id="mem-modal-title">Manage Member</div>
+      <div class="modal-sub" id="mem-modal-sub"></div>
+      <div id="mem-ranks-section" class="form-group"></div>
+      <div id="mem-mod-actions" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" onclick="closeModal('member-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Report / Suggestion Modal -->
+<div id="ticket-modal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-body">
+      <div class="modal-title" id="ticket-modal-title">Report an Issue</div>
+      <div class="modal-sub">This goes directly to NetNine administration.</div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label" id="ticket-label">Details</label>
+        <textarea id="ticket-text" class="form-textarea" style="height:110px;" maxlength="500" placeholder="Describe clearly..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" onclick="closeModal('ticket-modal')">Cancel</button>
+      <button type="button" class="btn-primary" style="width:auto;" onclick="submitTicket()">Submit to Dev</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<script>
+  const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyBD35BZj2MYKKbzoJsB7UhmCxHvzFecI3M",
+    authDomain: "server-sync-service.firebaseapp.com",
+    databaseURL: "https://server-sync-service-default-rtdb.firebaseio.com",
+    projectId: "server-sync-service",
+    storageBucket: "server-sync-service.firebasestorage.app",
+    messagingSenderId: "633315069466",
+    appId: "1:633315069466:web:c094328688cfe519b6cba3"
+  };
+
+  firebase.initializeApp(FIREBASE_CONFIG);
+  const auth = firebase.auth();
+  const db = firebase.database();
+  auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+
+  const NETNINE_RULES_TEXT = `1. No racism
+2. No hate speech
+3. You can rage bait to a certain extent but don't bully someone
+4. No being prejudiced or any bigotry
+5. Have fun and be nice to one another. After all, this is the main server!
+6. Do not evade a ban or mute
+7. Any of these rules can be changed, added or removed at any time by NetNine moderation.
+8. If you want to become a moderator, prove it by following the rules of NetNine.
+9. If you need help, ask!
+10. If you see any bullying or any rules being broken, report it in the "#reports and suggestions" section.
+11. If any of the rules are broken, you could be muted, warned, kicked, temporarily banned, or permanently banned depending on how many times you have done the offence and the severity of the situation.
+12. No spamming the "#reports and suggestions" section or you will be subject to rule 11.
+13. Let me know if you think there should be another rule or if you think that a rule should be changed in the "#reports and suggestions" section!
+
+Thank you for reading the rules!!!`;
+
+  const DEFAULT_HOME_SERVER = {
+    id: "srv_netnine",
+    name: "NetNine Home",
+    icon: "N9",
+    category: "official",
+    ownerUid: "ADMIN",
+    whitelistOnly: false,
+    whitelist: {},
+    pendingDeletion: false,
+    channels: {
+      rules: { id: "rules", name: "rules", topic: "Official NetNine Rules — Read before chatting", readonly: true, order: 1 },
+      general: { id: "general", name: "general", topic: "NetNine Main Lounge", readonly: false, order: 2 },
+      reports: { id: "reports", name: "reports-and-suggestions", topic: "Direct line to NetNine Dev & Moderation", readonly: true, order: 3 }
+    },
+    ranks: {},
+    members: {},
+    muted: {},
+    banned: {}
+  };
+
+  let currentUserId = sessionStorage.getItem("chat_uid") || null;
+  let dismissedBannerText = sessionStorage.getItem("dismissed_banner") || "";
+  let activeServerId = "srv_netnine";
+  let activeChannelId = "rules";
+  let currentTicketType = "report";
+  let dbListenerAttached = false;
+
+  let state = {
+    system: { killswitch: false, maintenance: false, maintenanceMessage: "", bannerText: "" },
+    blockedWords: [],
+    users: {},
+    servers: { srv_netnine: DEFAULT_HOME_SERVER },
+    messages: {}
+  };
+
+  const AVATAR_COLORS = ["#5865f2", "#23a55a", "#f0b232", "#da373c", "#eb459e", "#00a8fc"];
+  function getAvatarColor(str) {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
+    return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+  }
+
+  async function sha256(text) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function ensureAuthSession() {
+    if (!auth.currentUser) await auth.signInAnonymously();
+    if (!dbListenerAttached) {
+      dbListenerAttached = true;
+      attachListeners();
+    }
+  }
+
+  if (currentUserId) ensureAuthSession().catch(() => {});
+
+  function attachListeners() {
+    db.ref("system").on("value", (s) => {
+      if (s.val()) state.system = s.val();
+      syncUI();
+    });
+    db.ref("blockedWords").on("value", (s) => {
+      state.blockedWords = s.val() || [];
+    });
+    db.ref("users").on("value", (s) => {
+      state.users = s.val() || {};
+      syncUI();
+    });
+    db.ref("servers").on("value", (s) => {
+      const val = s.val() || {};
+      if (!val.srv_netnine) {
+        db.ref("servers/srv_netnine").set(DEFAULT_HOME_SERVER).catch(() => {});
+        val.srv_netnine = DEFAULT_HOME_SERVER;
+      }
+      state.servers = val;
+      syncUI();
+      if (!document.getElementById("discover-modal").classList.contains("hidden")) renderDiscoverList();
+    });
+    db.ref("messages").on("value", (s) => {
+      state.messages = s.val() || {};
+      syncUI();
+    });
+  }
+
+  function dbSet(path, val) {
+    return db.ref(path).set(val);
+  }
+
+  function appendLog(uid, action) {
+    const id = "log_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+    db.ref("logs/" + id).set({ id, uid, action: action.slice(0, 200), ts: Date.now() }).catch(() => {});
+  }
+
+  function filterMessageServerSide(text) {
+    let cleaned = text;
+    const list = Array.isArray(state.blockedWords) ? state.blockedWords : Object.values(state.blockedWords || {});
+    list.forEach(word => {
+      if (!word) return;
+      const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(`\\b${escaped}\\b`, "gi");
+      cleaned = cleaned.replace(regex, (m) => "*".repeat(m.length));
+    });
+    return cleaned;
+  }
+
+  // Purge all messages by a deleted user across every server & channel
+  function purgeAllMessagesByUser(targetUid) {
+    const allMsgs = state.messages || {};
+    Object.keys(allMsgs).forEach(srvId => {
+      const channels = allMsgs[srvId] || {};
+      Object.keys(channels).forEach(chId => {
+        const msgs = channels[chId] || {};
+        Object.keys(msgs).forEach(msgId => {
+          if (msgs[msgId] && msgs[msgId].uid === targetUid) {
+            dbSet(`messages/${srvId}/${chId}/${msgId}`, null).catch(() => {});
+          }
+        });
+      });
+    });
+  }
+
+  setInterval(() => {
+    if (currentUserId && state.users[currentUserId] && state.users[currentUserId].status === "approved") {
+      const u = state.users[currentUserId];
+      if (!u.pendingDeletionUntil || u.pendingDeletionUntil <= Date.now()) {
+        dbSet(`users/${currentUserId}/lastSeen`, Date.now()).catch(() => {});
+      }
+    }
+  }, 15000);
+
+  window.addEventListener("beforeunload", () => {
+    if (currentUserId && state.users[currentUserId]) {
+      dbSet(`users/${currentUserId}/lastSeen`, 0).catch(() => {});
+    }
+  });
+
+  function toggleAuthMode(mode) {
+    document.getElementById("auth-alert").classList.add("hidden");
+    document.getElementById("login-form").classList.add("hidden");
+    document.getElementById("signup-form").classList.add("hidden");
+    document.getElementById("forgot-form").classList.add("hidden");
+
+    if (mode === "signup") {
+      document.getElementById("signup-form").classList.remove("hidden");
+      document.getElementById("auth-title").textContent = "Request Access";
+      document.getElementById("auth-subtitle").textContent = "Create credentials and tell the admin who you are.";
+    } else if (mode === "forgot") {
+      document.getElementById("forgot-form").classList.remove("hidden");
+      document.getElementById("auth-title").textContent = "Password Reset Request";
+      document.getElementById("auth-subtitle").textContent = "Submit an explanation to the administrator.";
+    } else {
+      document.getElementById("login-form").classList.remove("hidden");
+      document.getElementById("auth-title").textContent = "Welcome back!";
+      document.getElementById("auth-subtitle").textContent = "Sign in to NetNine to continue.";
+    }
+  }
+
+  function updateCounter() {
+    document.getElementById("note-counter").textContent = `${document.getElementById("reg-note").value.length}/100`;
+  }
+
+  function showAuthAlert(msg, type = "error") {
+    const el = document.getElementById("auth-alert");
+    el.textContent = msg;
+    el.className = `status-alert ${type === "error" ? "alert-error" : "alert-info"}`;
+    el.classList.remove("hidden");
+  }
+
+  async function handleSignup(e) {
+    e.preventDefault();
+    const btn = document.getElementById("signup-btn");
+    btn.disabled = true;
+    try {
+      await ensureAuthSession();
+      const usersSnap = await db.ref("users").once("value");
+      state.users = usersSnap.val() || {};
+
+      const username = document.getElementById("reg-user").value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g, "");
+      const password = document.getElementById("reg-pass").value;
+      const note = document.getElementById("reg-note").value.trim();
+
+      if (!username || username.length < 2) {
+        btn.disabled = false;
+        return showAuthAlert("Username must be at least 2 characters.");
+      }
+      if (Object.values(state.users).some(u => u.username === username)) {
+        btn.disabled = false;
+        return showAuthAlert("That username is already taken or pending.");
+      }
+
+      const passHash = await sha256(password);
+      const uid = "u_" + Date.now();
+      await dbSet(`users/${uid}`, {
+        uid,
+        username,
+        displayName: username,
+        previousNames: [],
+        passHash,
+        note,
+        status: "pending",
+        protected: false,
+        showShield: true,
+        trusted: false,
+        showTrusted: true,
+        chatAnywhere: false,
+        devBlock: false,
+        mutedUntil: 0,
+        tempBannedUntil: 0,
+        forceLogoutAt: 0,
+        pendingDeletionUntil: 0,
+        deletedByAdmin: false,
+        deletedReason: "",
+        lastSeen: 0,
+        createdAt: Date.now()
+      });
+
+      appendLog(uid, `Requested access as @${username} ("${note}")`);
+      document.getElementById("signup-form").reset();
+      updateCounter();
+      toggleAuthMode("login");
+      showAuthAlert("Request sent! You can log in once the admin approves your account.", "info");
+    } catch (err) {
+      showAuthAlert("Error: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    const btn = document.getElementById("login-btn");
+    btn.disabled = true;
+    try {
+      await ensureAuthSession();
+      const usersSnap = await db.ref("users").once("value");
+      state.users = usersSnap.val() || {};
+
+      const username = document.getElementById("login-user").value.trim().toLowerCase();
+      const password = document.getElementById("login-pass").value;
+      const passHash = await sha256(password);
+
+      const user = Object.values(state.users).find(u => u.username === username);
+      if (!user || user.passHash !== passHash) {
+        btn.disabled = false;
+        return showAuthAlert("Invalid username or password.");
+      }
+
+      currentUserId = user.uid;
+      sessionStorage.setItem("chat_uid", currentUserId);
+      sessionStorage.setItem("login_ts", Date.now().toString());
+      activeServerId = "srv_netnine";
+      activeChannelId = "rules";
+
+      if (user.status === "approved" && (!user.pendingDeletionUntil || user.pendingDeletionUntil <= Date.now())) {
+        dbSet(`users/${currentUserId}/lastSeen`, Date.now()).catch(() => {});
+      }
+      appendLog(currentUserId, "Logged in");
+      syncUI();
+    } catch (err) {
+      showAuthAlert("Login failed: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function handlePasswordResetRequest(e) {
+    e.preventDefault();
+    const btn = document.getElementById("forgot-btn");
+    btn.disabled = true;
+    try {
+      await ensureAuthSession();
+      const username = document.getElementById("forgot-user").value.trim().toLowerCase();
+      const reason = document.getElementById("forgot-reason").value.trim();
+      const id = "pr_" + Date.now();
+      await dbSet(`passwordRequests/${id}`, { id, username, reason, ts: Date.now() });
+      appendLog("SYSTEM", `Password reset requested for @${username}: "${reason}"`);
+      document.getElementById("forgot-form").reset();
+      toggleAuthMode("login");
+      showAuthAlert("Password reset request sent to the administrator.", "info");
+    } catch (err) {
+      showAuthAlert("Failed to submit request: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function logoutUser(clearInputs = false) {
+    if (currentUserId && state.users[currentUserId] && state.users[currentUserId].status === "approved") {
+      dbSet(`users/${currentUserId}/lastSeen`, 0).catch(() => {});
+      appendLog(currentUserId, "Logged out");
+    }
+    currentUserId = null;
+    sessionStorage.removeItem("chat_uid");
+    if (clearInputs) {
+      document.getElementById("login-user").value = "";
+      document.getElementById("login-pass").value = "";
+    }
+    syncUI();
+  }
+
+  function dismissAdminDeletionNotice() {
+    const uid = currentUserId;
+    currentUserId = null;
+    sessionStorage.removeItem("chat_uid");
+    document.getElementById("login-user").value = "";
+    document.getElementById("login-pass").value = "";
+    if (uid) {
+      purgeAllMessagesByUser(uid);
+      dbSet(`users/${uid}`, null).catch(() => {});
+    }
+    syncUI();
+  }
+
+  function requestSelfAccountDeletion() {
+    if (!confirm("Are you sure? This cannot be undone easily—your account will immediately lose NetNine access, all your messages will be deleted, and your account will be permanently erased in 7 days unless reinstated.")) return;
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+    const uid = currentUserId;
+    dbSet(`users/${uid}/pendingDeletionUntil`, Date.now() + sevenDaysMs);
+    dbSet(`users/${uid}/lastSeen`, 0);
+    purgeAllMessagesByUser(uid);
+    appendLog(uid, "Deleted own account (7-day grace window; messages purged)");
+    closeModal("profile-modal");
+  }
+
+  function reinstateSelfAccount() {
+    dbSet(`users/${currentUserId}/pendingDeletionUntil`, 0);
+    dbSet(`users/${currentUserId}/lastSeen`, Date.now());
+    appendLog(currentUserId, "Reinstated own account before 7-day deletion");
+  }
+
+  function toggleShieldTag(checked) {
+    dbSet(`users/${currentUserId}/showShield`, checked);
+  }
+
+  function toggleTrustedTag(checked) {
+    dbSet(`users/${currentUserId}/showTrusted`, checked);
+  }
+
+  function toggleChatAnywhereSelf(checked) {
+    const user = state.users[currentUserId];
+    if (!user || !user.trusted) return;
+    dbSet(`users/${currentUserId}/chatAnywhere`, checked);
+  }
+
+  function dismissBanner() {
+    dismissedBannerText = state.system.bannerText;
+    sessionStorage.setItem("dismissed_banner", dismissedBannerText);
+    document.getElementById("top-banner").classList.add("hidden");
+  }
+
+  function toggleMobileDrawer() {
+    document.getElementById("channel-sidebar").classList.toggle("open");
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.add("hidden");
+  }
+
+  function hasGlobalBypass(user) {
+    return Boolean(user && (user.protected || user.chatAnywhere));
+  }
+
+  function canJoinServer(srv, user) {
+    if (!srv || !user || srv.pendingDeletion) return false;
+    if (srv.banned && srv.banned[user.uid]) return false;
+    if (hasGlobalBypass(user)) return true;
+    if (srv.ownerUid === user.uid) return true;
+    if (srv.whitelistOnly) {
+      return Boolean(srv.whitelist && (srv.whitelist[user.uid] || srv.whitelist[user.username]));
+    }
+    return true;
+  }
+
+  function getMemberPerms(srv, user) {
+    if (!srv || !user) return {};
+    const isGlobalShielded = Boolean(user.protected);
+    const isHome = srv.id === "srv_netnine";
+    const isOwner = srv.ownerUid === user.uid || (isHome && isGlobalShielded);
+    const memberData = (srv.members && srv.members[user.uid]) || {};
+    const userRankIds = Array.isArray(memberData.ranks) ? memberData.ranks : [];
+    const ranks = srv.ranks || {};
+
+    let manage = isOwner;
+    let mod = isOwner;
+    // Block/immunity is strictly Dev-assigned (devBlock) or Global Shielded
+    let block = Boolean(user.devBlock) || isGlobalShielded;
+
+    userRankIds.forEach(rId => {
+      const r = ranks[rId];
+      if (!r) return;
+      if (r.manage) manage = true;
+      if (r.mod) mod = true;
+    });
+
+    return { isOwner, manage, mod, block, isGlobalShielded };
+  }
+
+  function switchServer(srvId) {
+    activeServerId = srvId;
+    const srv = state.servers[srvId];
+    if (srv && srv.channels) {
+      const chs = Object.values(srv.channels).sort((a, b) => (a.order || 99) - (b.order || 99));
+      activeChannelId = chs.length ? chs[0].id : "general";
+    }
+    syncUI();
+  }
+
+  function switchChannel(chId) {
+    activeChannelId = chId;
+    document.getElementById("channel-sidebar").classList.remove("open");
+    syncUI();
+  }
+
+  function openDiscoverModal() {
+    document.getElementById("discover-code-input").value = "";
+    document.getElementById("discover-alert").classList.add("hidden");
+    renderDiscoverList();
+    document.getElementById("discover-modal").classList.remove("hidden");
+  }
+
+  function renderDiscoverList() {
+    const user = state.users[currentUserId];
+    if (!user) return;
+    const allSrvs = Object.values(state.servers || {});
+    const visible = allSrvs.filter(s => {
+      if (s.id === "srv_netnine" || s.pendingDeletion) return false;
+      if (!s.whitelistOnly) return true;
+      return hasGlobalBypass(user) || s.ownerUid === user.uid || (s.whitelist && (s.whitelist[user.uid] || s.whitelist[user.username]));
+    });
+
+    document.getElementById("discover-list").innerHTML = visible.map(s => {
+      const isJoined = s.ownerUid === user.uid || (s.members && s.members[user.uid]);
+      const catTag = s.category === "trusted" ? "⭐ TRUSTED" : (s.whitelistOnly ? "🔒 WHITELIST" : "PUBLIC");
+      return `
+        <div class="discover-card">
+          <div>
+            <strong style="color:var(--header-primary);">${escapeHTML(s.name)}</strong>
+            <span style="font-size:10px; font-weight:700; background:rgba(88,101,242,0.2); color:#a3abff; padding:2px 6px; border-radius:3px; margin-left:6px;">${catTag}</span>
+            <div style="font-size:11px; color:var(--text-muted); font-family:var(--font-mono); margin-top:2px;">Code: ${s.id}</div>
+          </div>
+          ${isJoined
+            ? `<button class="btn-secondary" onclick="closeModal('discover-modal'); switchServer('${s.id}')">Open</button>`
+            : `<button class="btn-success" onclick="joinServerByCode('${s.id}')">Join Server</button>`}
+        </div>
+      `;
+    }).join("") || `<p style="font-size:13px; color:var(--text-muted);">No public servers available yet. Create one using the + button!</p>`;
+  }
+
+  function joinServerByCode(rawCode) {
+    const code = (rawCode || "").trim();
+    const alertEl = document.getElementById("discover-alert");
+    const srv = state.servers[code];
+    const user = state.users[currentUserId];
+
+    if (!srv || srv.pendingDeletion) {
+      alertEl.textContent = "Server code not found.";
+      alertEl.className = "status-alert alert-error";
+      alertEl.classList.remove("hidden");
+      return;
+    }
+    if (srv.banned && srv.banned[currentUserId]) {
+      alertEl.textContent = "You are banned from this server.";
+      alertEl.className = "status-alert alert-error";
+      alertEl.classList.remove("hidden");
+      return;
+    }
+    if (!canJoinServer(srv, user)) {
+      alertEl.textContent = "This server is Whitelist Only and your username is not on the whitelist.";
+      alertEl.className = "status-alert alert-error";
+      alertEl.classList.remove("hidden");
+      return;
+    }
+
+    dbSet(`servers/${code}/members/${currentUserId}`, { uid: currentUserId, joinedAt: Date.now(), ranks: [] });
+    appendLog(currentUserId, `Joined server "${srv.name}" (${code})`);
+    closeModal("discover-modal");
+    switchServer(code);
+  }
+
+  function leaveCurrentServer() {
+    const srv = state.servers[activeServerId];
+    if (!srv || srv.id === "srv_netnine" || srv.ownerUid === currentUserId) return;
+    if (!confirm(`Leave ${srv.name}?`)) return;
+    dbSet(`servers/${activeServerId}/members/${currentUserId}`, null);
+    appendLog(currentUserId, `Left server "${srv.name}"`);
+    switchServer("srv_netnine");
+  }
+
+  function openCreateServerModal() {
+    document.getElementById("new-srv-name").value = "";
+    document.getElementById("new-srv-icon").value = "";
+    document.getElementById("new-srv-whitelist").checked = false;
+    document.getElementById("create-server-modal").classList.remove("hidden");
+  }
+
+  function createServer() {
+    const name = document.getElementById("new-srv-name").value.trim();
+    if (!name) return;
+    const icon = (document.getElementById("new-srv-icon").value.trim() || name.slice(0, 2)).toUpperCase();
+    const whitelistOnly = document.getElementById("new-srv-whitelist").checked;
+    const srvId = "srv_" + Date.now();
+    const newSrv = {
+      id: srvId,
+      name,
+      icon,
+      category: "user",
+      ownerUid: currentUserId,
+      whitelistOnly,
+      whitelist: whitelistOnly ? { [currentUserId]: true } : {},
+      pendingDeletion: false,
+      channels: {
+        general: { id: "general", name: "general", topic: `Welcome to ${name}`, readonly: false, order: 1 }
+      },
+      ranks: {},
+      members: { [currentUserId]: { uid: currentUserId, joinedAt: Date.now(), ranks: [] } },
+      muted: {},
+      banned: {}
+    };
+    dbSet(`servers/${srvId}`, newSrv);
+    appendLog(currentUserId, `Created server "${name}" (${srvId})`);
+    closeModal("create-server-modal");
+    switchServer(srvId);
+  }
+
+  function softDeleteCurrentServer() {
+    const srv = state.servers[activeServerId];
+    if (!srv || srv.id === "srv_netnine") return;
+    if (!confirm(`Are you sure you want to delete "${srv.name}"? It will disappear immediately for you and all members.`)) return;
+    dbSet(`servers/${activeServerId}/pendingDeletion`, true);
+    dbSet(`servers/${activeServerId}/deletedAt`, Date.now());
+    appendLog(currentUserId, `Deleted server "${srv.name}" (${activeServerId}) -> moved to Dev recovery queue`);
+    closeModal("server-settings-modal");
+    switchServer("srv_netnine");
+  }
+
+  function copyInviteCode() {
+    navigator.clipboard?.writeText(activeServerId);
+    alert(`Copied invite code: ${activeServerId}`);
+  }
+
+  function createNewChannel() {
+    const srv = state.servers[activeServerId];
+    const perms = getMemberPerms(srv, state.users[currentUserId]);
+    if (!perms.manage) return;
+    const raw = prompt("New channel name (e.g. announcements, clips):");
+    if (!raw) return;
+    const slug = raw.trim().toLowerCase().replace(/[^a-z0-9-_]/g, "-");
+    if (!slug) return;
+    const chId = "ch_" + Date.now();
+    const order = Object.keys(srv.channels || {}).length + 1;
+    dbSet(`servers/${activeServerId}/channels/${chId}`, { id: chId, name: slug, topic: "", readonly: false, order });
+    appendLog(currentUserId, `Created #${slug} in ${srv.name}`);
+  }
+
+  function deleteChannel(chId, e) {
+    e.stopPropagation();
+    if (!confirm("Delete this channel?")) return;
+    dbSet(`servers/${activeServerId}/channels/${chId}`, null);
+    if (activeChannelId === chId) activeChannelId = "general";
+  }
+
+  function openServerSettingsModal() {
+    const srv = state.servers[activeServerId];
+    if (!srv) return;
+    document.getElementById("srv-settings-title").textContent = `${srv.name} — Settings & Ranks`;
+    document.getElementById("edit-srv-name").value = srv.name;
+    document.getElementById("srv-whitelist-section").classList.toggle("hidden", srv.id === "srv_netnine");
+    document.getElementById("edit-srv-whitelist").checked = Boolean(srv.whitelistOnly);
+    const canDeleteSrv = srv.id !== "srv_netnine" && (srv.ownerUid === currentUserId || Boolean(state.users[currentUserId].protected));
+    document.getElementById("delete-server-zone").classList.toggle("hidden", !canDeleteSrv);
+    renderServerWhitelistChips();
+    renderServerRanksList();
+    document.getElementById("server-settings-modal").classList.remove("hidden");
+  }
+
+  function saveServerName() {
+    const name = document.getElementById("edit-srv-name").value.trim();
+    if (!name) return;
+    dbSet(`servers/${activeServerId}/name`, name);
+    dbSet(`servers/${activeServerId}/icon`, name.slice(0, 2).toUpperCase());
+  }
+
+  function toggleServerWhitelist(checked) {
+    dbSet(`servers/${activeServerId}/whitelistOnly`, checked);
+    renderServerWhitelistChips();
+  }
+
+  function addWhitelistUser() {
+    const raw = document.getElementById("whitelist-add-user").value.trim().toLowerCase();
+    if (!raw) return;
+    const matched = Object.values(state.users).find(u => u.username === raw);
+    const key = matched ? matched.uid : raw;
+    dbSet(`servers/${activeServerId}/whitelist/${key}`, true);
+    document.getElementById("whitelist-add-user").value = "";
+    setTimeout(renderServerWhitelistChips, 150);
+  }
+
+  function removeWhitelistUser(key) {
+    dbSet(`servers/${activeServerId}/whitelist/${key}`, null);
+    setTimeout(renderServerWhitelistChips, 150);
+  }
+
+  function renderServerWhitelistChips() {
+    const srv = state.servers[activeServerId];
+    const wl = (srv && srv.whitelist) || {};
+    const keys = Object.keys(wl).filter(k => wl[k]);
+    document.getElementById("srv-whitelist-chips").innerHTML = keys.map(k => {
+      const u = state.users[k];
+      const label = u ? `@${u.username}` : k;
+      return `
+        <div class="rank-chip">
+          <span>${escapeHTML(label)}</span>
+          <button type="button" style="background:none; border:none; color:var(--red); cursor:pointer;" onclick="removeWhitelistUser('${escapeHTML(k)}')">&times;</button>
+        </div>
+      `;
+    }).join("") || `<span style="font-size:12px; color:var(--text-muted);">No users whitelisted yet.</span>`;
+  }
+
+  function createServerRank() {
+    const name = document.getElementById("rank-name").value.trim();
+    if (!name) return;
+    const color = document.getElementById("rank-color").value;
+    const manage = document.getElementById("perm-manage").checked;
+    const mod = document.getElementById("perm-mod").checked;
+    const rId = "r_" + Date.now();
+    dbSet(`servers/${activeServerId}/ranks/${rId}`, { id: rId, name, color, manage, mod });
+    document.getElementById("rank-name").value = "";
+    setTimeout(renderServerRanksList, 150);
+  }
+
+  function deleteServerRank(rId) {
+    dbSet(`servers/${activeServerId}/ranks/${rId}`, null);
+    setTimeout(renderServerRanksList, 150);
+  }
+
+  function renderServerRanksList() {
+    const srv = state.servers[activeServerId];
+    const ranks = Object.values((srv && srv.ranks) || {});
+    document.getElementById("srv-ranks-list").innerHTML = ranks.map(r => `
+      <div class="rank-chip" style="border-left: 3px solid ${r.color};">
+        <strong style="color:${r.color};">${escapeHTML(r.name)}</strong>
+        <span style="color:var(--text-muted);">[${r.manage ? 'Manage ' : ''}${r.mod ? 'Mod' : ''}]</span>
+        <button type="button" style="background:none; border:none; color:var(--red); cursor:pointer;" onclick="deleteServerRank('${r.id}')">&times;</button>
+      </div>
+    `).join("") || `<span style="font-size:12px; color:var(--text-muted);">No custom ranks created yet.</span>`;
+  }
+
+  function openMemberModal(targetUid) {
+    const srv = state.servers[activeServerId];
+    const me = state.users[currentUserId];
+    const target = state.users[targetUid];
+    if (!srv || !me || !target) return;
+
+    const myPerms = getMemberPerms(srv, me);
+    const targetPerms = getMemberPerms(srv, target);
+    if (!myPerms.mod && !myPerms.manage) return;
+
+    document.getElementById("mem-modal-title").textContent = `${target.displayName} (@${target.username})`;
+    document.getElementById("mem-modal-sub").textContent = targetPerms.block
+      ? "🛡️ This user is protected by Dev Block/Shield immunity."
+      : "Manage server ranks, moderator permissions, and moderation actions.";
+
+    const ranks = Object.values(srv.ranks || {});
+    const memberObj = (srv.members && srv.members[targetUid]) || { ranks: [] };
+    const assigned = Array.isArray(memberObj.ranks) ? memberObj.ranks : [];
+
+    if (myPerms.manage) {
+      let rankHtml = `<div class="form-label">Server Ranks & Moderator Permissions</div>`;
+      if (ranks.length > 0) {
+        rankHtml += ranks.map(r => `
+          <label style="display:flex; align-items:center; gap:8px; margin-bottom:6px; cursor:pointer;">
+            <input type="checkbox" ${assigned.includes(r.id) ? "checked" : ""} onchange="toggleMemberRank('${targetUid}', '${r.id}', this.checked)" />
+            <span style="color:${r.color}; font-weight:600;">${escapeHTML(r.name)}</span>
+          </label>
+        `).join("");
+      } else {
+        rankHtml += `<p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">No custom ranks created yet.</p>`;
+      }
+      rankHtml += `<button type="button" class="btn-secondary" style="margin-top:4px;" onclick="quickMakeModerator('${targetUid}')">+ Quick-Add Custom Mod Rank</button>`;
+      document.getElementById("mem-ranks-section").innerHTML = rankHtml;
+    } else {
+      document.getElementById("mem-ranks-section").innerHTML = "";
+    }
+
+    const canPunish = myPerms.mod && !targetPerms.block;
+    if (canPunish && targetUid !== currentUserId) {
+      const isMuted = srv.muted && srv.muted[targetUid] > Date.now();
+      document.getElementById("mem-mod-actions").innerHTML = `
+        <button class="btn-secondary" onclick="serverMuteUser('${targetUid}')">${isMuted ? 'Unmute in Server' : 'Server Mute (15m)'}</button>
+        <button class="btn-secondary" onclick="serverKickUser('${targetUid}')">Kick from Server</button>
+        <button class="btn-danger" onclick="serverBanUser('${targetUid}')">Ban from Server</button>
+      `;
+    } else {
+      document.getElementById("mem-mod-actions").innerHTML = `<span style="font-size:12px; color:var(--text-muted);">No punishment actions available for this member.</span>`;
+    }
+
+    document.getElementById("member-modal").classList.remove("hidden");
+  }
+
+  function quickMakeModerator(targetUid) {
+    const srv = state.servers[activeServerId];
+    const title = prompt("Moderator Rank Title (e.g. Moderator, Trial Mod):", "Moderator");
+    if (!title) return;
+    const allowManage = confirm("Allow this moderator to also manage channels, whitelist, and ranks?");
+    const rId = "r_" + Date.now();
+    dbSet(`servers/${activeServerId}/ranks/${rId}`, {
+      id: rId,
+      name: title.trim(),
+      color: "#57f287",
+      manage: allowManage,
+      mod: true
+    });
+    const memberObj = (srv.members && srv.members[targetUid]) || { uid: targetUid, joinedAt: Date.now(), ranks: [] };
+    const list = Array.isArray(memberObj.ranks) ? [...memberObj.ranks, rId] : [rId];
+    dbSet(`servers/${activeServerId}/members/${targetUid}`, { uid: targetUid, joinedAt: memberObj.joinedAt || Date.now(), ranks: list });
+    appendLog(currentUserId, `Added custom mod rank "${title}" to ${targetUid} in ${srv.name}`);
+    closeModal("member-modal");
+  }
+
+  function toggleMemberRank(targetUid, rId, checked) {
+    const srv = state.servers[activeServerId];
+    const memberObj = (srv.members && srv.members[targetUid]) || { uid: targetUid, joinedAt: Date.now(), ranks: [] };
+    let list = Array.isArray(memberObj.ranks) ? [...memberObj.ranks] : [];
+    if (checked && !list.includes(rId)) list.push(rId);
+    if (!checked) list = list.filter(x => x !== rId);
+    dbSet(`servers/${activeServerId}/members/${targetUid}`, { uid: targetUid, joinedAt: memberObj.joinedAt || Date.now(), ranks: list });
+  }
+
+  function serverMuteUser(targetUid) {
+    const srv = state.servers[activeServerId];
+    const isMuted = srv.muted && srv.muted[targetUid] > Date.now();
+    dbSet(`servers/${activeServerId}/muted/${targetUid}`, isMuted ? 0 : Date.now() + 15 * 60000);
+    appendLog(currentUserId, `${isMuted ? 'Unmuted' : 'Muted'} ${targetUid} in ${srv.name}`);
+    closeModal("member-modal");
+  }
+
+  function serverKickUser(targetUid) {
+    if (activeServerId === "srv_netnine") return alert("Use global kick in Dev Console for NetNine Home.");
+    dbSet(`servers/${activeServerId}/members/${targetUid}`, null);
+    appendLog(currentUserId, `Kicked ${targetUid} from ${activeServerId}`);
+    closeModal("member-modal");
+  }
+
+  function serverBanUser(targetUid) {
+    if (activeServerId === "srv_netnine") return alert("Use global ban in Dev Console for NetNine Home.");
+    dbSet(`servers/${activeServerId}/members/${targetUid}`, null);
+    dbSet(`servers/${activeServerId}/banned/${targetUid}`, true);
+    appendLog(currentUserId, `Banned ${targetUid} from ${activeServerId}`);
+    closeModal("member-modal");
+  }
+
+  function openTicketModal(type) {
+    currentTicketType = type;
+    document.getElementById("ticket-modal-title").textContent = type === "report" ? "🚨 Report an Issue" : "💡 Suggest an Idea";
+    document.getElementById("ticket-label").textContent = type === "report" ? "What happened / Who broke a rule?" : "Your Suggestion for NetNine";
+    document.getElementById("ticket-text").value = "";
+    document.getElementById("ticket-modal").classList.remove("hidden");
+  }
+
+  function submitTicket() {
+    const user = state.users[currentUserId];
+    const text = document.getElementById("ticket-text").value.trim();
+    if (!text) return;
+    const id = "t_" + Date.now();
+    dbSet(`tickets/${id}`, {
+      id,
+      type: currentTicketType,
+      uid: user.uid,
+      username: user.username,
+      displayName: user.displayName,
+      text,
+      ts: Date.now()
+    });
+    appendLog(user.uid, `Submitted ${currentTicketType}: "${text.slice(0, 60)}"`);
+    closeModal("ticket-modal");
+    alert("Submitted directly to NetNine Dev & Moderation!");
+  }
+
+  function sendMessage(e) {
+    e.preventDefault();
+    if (!currentUserId) return;
+    const user = state.users[currentUserId];
+    const srv = state.servers[activeServerId];
+    if (!user || !srv || user.status !== "approved" || srv.pendingDeletion) return;
+    if (user.mutedUntil && user.mutedUntil > Date.now()) return;
+    if (srv.muted && srv.muted[user.uid] > Date.now()) return;
+
+    const ch = (srv.channels && srv.channels[activeChannelId]) || {};
+    if (ch.readonly && !getMemberPerms(srv, user).mod) return;
+
+    const input = document.getElementById("msg-input");
+    const rawText = input.value.trim();
+    if (!rawText) return;
+
+    const filteredText = filterMessageServerSide(rawText);
+    const msgId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+    const showShieldBadge = Boolean(user.protected) && (user.showShield !== false);
+    const showTrustedBadge = Boolean(user.trusted) && (user.showTrusted !== false);
+
+    dbSet(`messages/${activeServerId}/${activeChannelId}/${msgId}`, {
+      id: msgId,
+      uid: user.uid,
+      authorDisplay: user.displayName,
+      authorUser: user.username,
+      protected: showShieldBadge,
+      trusted: showTrustedBadge,
+      chatAnywhere: Boolean(user.chatAnywhere),
+      isAdmin: false,
+      text: filteredText,
+      ts: Date.now()
+    });
+
+    appendLog(user.uid, `[${srv.name} #${ch.name || activeChannelId}] "${filteredText.slice(0, 60)}"`);
+    input.value = "";
+  }
+
+  // Trusted users only: edit their own messages with zero "edited" mark
+  function editTrustedMessage(msgId) {
+    const user = state.users[currentUserId];
+    if (!user || !user.trusted) return;
+    const chMsgs = (state.messages[activeServerId] && state.messages[activeServerId][activeChannelId]) || {};
+    const msg = chMsgs[msgId];
+    if (!msg || msg.uid !== currentUserId) return;
+
+    const updated = prompt("Edit message:", msg.text);
+    if (updated === null || !updated.trim()) return;
+    const filtered = filterMessageServerSide(updated.trim());
+    dbSet(`messages/${activeServerId}/${activeChannelId}/${msgId}/text`, filtered);
+  }
+
+  function openProfileModal() {
+    const user = state.users[currentUserId];
+    if (!user) return;
+    document.getElementById("prof-current").value = user.displayName;
+    document.getElementById("prof-new-name").value = "";
+    document.getElementById("profile-alert").classList.add("hidden");
+
+    const shieldBox = document.getElementById("shield-toggle-box");
+    if (user.protected) {
+      shieldBox.classList.remove("hidden");
+      document.getElementById("prof-shield-check").checked = user.showShield !== false;
+    } else {
+      shieldBox.classList.add("hidden");
+    }
+
+    const trustedBox = document.getElementById("trusted-toggle-box");
+    const anywhereBox = document.getElementById("chat-anywhere-toggle-box");
+    if (user.trusted) {
+      trustedBox.classList.remove("hidden");
+      document.getElementById("prof-trusted-check").checked = user.showTrusted !== false;
+      anywhereBox.classList.remove("hidden");
+      document.getElementById("prof-anywhere-check").checked = Boolean(user.chatAnywhere);
+    } else {
+      trustedBox.classList.add("hidden");
+      anywhereBox.classList.add("hidden");
+    }
+
+    document.getElementById("profile-modal").classList.remove("hidden");
+  }
+
+  function submitNameChange() {
+    const user = state.users[currentUserId];
+    const requestedName = document.getElementById("prof-new-name").value.trim();
+    const alertEl = document.getElementById("profile-alert");
+    if (!requestedName || requestedName.length < 2) {
+      alertEl.textContent = "Display name must be at least 2 characters.";
+      alertEl.className = "status-alert alert-error";
+      alertEl.classList.remove("hidden");
+      return;
+    }
+    const reqId = "nr_" + Date.now();
+    dbSet(`nameRequests/${reqId}`, {
+      id: reqId,
+      uid: user.uid,
+      username: user.username,
+      oldName: user.displayName,
+      newName: requestedName,
+      ts: Date.now()
+    });
+    appendLog(user.uid, `Requested display name: "${user.displayName}" -> "${requestedName}"`);
+    alertEl.textContent = "Request sent to administrator for approval!";
+    alertEl.className = "status-alert alert-info";
+    alertEl.classList.remove("hidden");
+  }
+
+  function syncUI() {
+    const gateKill = document.getElementById("gate-killswitch");
+    const gateMaint = document.getElementById("gate-maintenance");
+    const gateDelNotice = document.getElementById("gate-deleted-notice");
+    const gatePendingDel = document.getElementById("gate-pending-deletion");
+    const gateLocked = document.getElementById("gate-locked");
+    const gateAuth = document.getElementById("gate-auth");
+    const appShell = document.getElementById("app-shell");
+
+    const hideAll = () => {
+      [gateKill, gateMaint, gateDelNotice, gatePendingDel, gateLocked, gateAuth, appShell].forEach(el => el.classList.add("hidden"));
+    };
+
+    if (state.system.killswitch) {
+      hideAll();
+      gateKill.classList.remove("hidden");
+      return;
+    }
+    if (state.system.maintenance) {
+      hideAll();
+      document.getElementById("maint-reason").textContent = state.system.maintenanceMessage || "Servers are down for maintenance.";
+      gateMaint.classList.remove("hidden");
+      return;
+    }
+
+    const user = currentUserId ? state.users[currentUserId] : null;
+    if (!user) {
+      hideAll();
+      gateAuth.classList.remove("hidden");
+      return;
+    }
+
+    // Deleted by admin: lock out & purge messages
+    if (user.deletedByAdmin) {
+      hideAll();
+      purgeAllMessagesByUser(user.uid);
+      document.getElementById("deleted-reason-text").textContent = user.deletedReason
+        ? `Reason: "${user.deletedReason}"`
+        : "Your account was permanently deleted by the administrator.";
+      gateDelNotice.classList.remove("hidden");
+      return;
+    }
+
+    // Self-deleted account: block NetNine access until reinstated
+    if (user.pendingDeletionUntil && user.pendingDeletionUntil > Date.now()) {
+      hideAll();
+      const daysLeft = Math.max(1, Math.ceil((user.pendingDeletionUntil - Date.now()) / 86400000));
+      document.getElementById("pending-del-desc").textContent =
+        `Your account is scheduled for permanent deletion in ${daysLeft} day(s) and all your messages have been deleted. You cannot access NetNine unless you reinstate your account now.`;
+      gatePendingDel.classList.remove("hidden");
+      return;
+    }
+
+    const loginTs = Number(sessionStorage.getItem("login_ts") || 0);
+    if (user.forceLogoutAt && user.forceLogoutAt > loginTs) {
+      logoutUser(true);
+      showAuthAlert("You were kicked from the server by an administrator.");
+      return;
+    }
+
+    if (user.status === "pending") {
+      hideAll();
+      document.getElementById("locked-badge").className = "state-badge badge-maint";
+      document.getElementById("locked-badge").textContent = "Pending Approval";
+      document.getElementById("locked-title").textContent = "Waiting for Admin Approval";
+      document.getElementById("locked-desc").textContent = `Your request as @${user.username} is in the queue. Once approved, this screen will unlock automatically.`;
+      gateLocked.classList.remove("hidden");
+      return;
+    }
+
+    if (user.status === "banned" || (user.tempBannedUntil && user.tempBannedUntil > Date.now())) {
+      hideAll();
+      const isTemp = user.status !== "banned" && user.tempBannedUntil > Date.now();
+      document.getElementById("locked-badge").className = "state-badge badge-dead";
+      document.getElementById("locked-badge").textContent = isTemp ? "Temporarily Banned" : "Account Banned";
+      document.getElementById("locked-title").textContent = isTemp ? "You are Temporarily Banned" : "Access Revoked";
+      document.getElementById("locked-desc").textContent = isTemp
+        ? `Ban expires at ${new Date(user.tempBannedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`
+        : "Your account has been permanently banned by the administrator.";
+      gateLocked.classList.remove("hidden");
+      return;
+    }
+
+    hideAll();
+    appShell.classList.remove("hidden");
+
+    const bannerEl = document.getElementById("top-banner");
+    if (state.system.bannerText && state.system.bannerText !== dismissedBannerText) {
+      document.getElementById("top-banner-text").textContent = state.system.bannerText;
+      bannerEl.classList.remove("hidden");
+    } else {
+      bannerEl.classList.add("hidden");
+    }
+
+    const dockIcons = `${user.protected && user.showShield !== false ? '🛡️' : ''}${user.trusted && user.showTrusted !== false ? '⭐' : ''}${user.chatAnywhere ? '🌐' : ''}`;
+    document.getElementById("dock-avatar").style.background = getAvatarColor(user.username);
+    document.getElementById("dock-initials").textContent = user.displayName.slice(0, 2).toUpperCase();
+    document.getElementById("dock-display").innerHTML = `${escapeHTML(user.displayName)} ${dockIcons}`;
+    document.getElementById("dock-handle").textContent = `@${user.username}`;
+
+    renderServerRail(user);
+    renderServerWorkspace(user);
+  }
+
+  function renderServerRail(user) {
+    const rail = document.getElementById("server-rail");
+    const allSrvs = Object.values(state.servers || {});
+    const homeSrv = state.servers.srv_netnine || DEFAULT_HOME_SERVER;
+
+    // Pinned N9 at top, then Discover + Create, then joined/owned custom servers
+    const joinedCustomSrvs = allSrvs.filter(s => {
+      if (s.id === "srv_netnine" || s.pendingDeletion) return false;
+      if (s.banned && s.banned[user.uid]) return false;
+      return s.ownerUid === user.uid || Boolean(s.members && s.members[user.uid]);
+    });
+
+    if (activeServerId !== "srv_netnine" && !joinedCustomSrvs.some(s => s.id === activeServerId)) {
+      activeServerId = "srv_netnine";
+      activeChannelId = "rules";
+    }
+
+    rail.innerHTML = `
+      <div class="server-pill home-pill ${activeServerId === 'srv_netnine' ? 'active' : ''}" onclick="switchServer('srv_netnine')" title="NetNine Home">
+        ${escapeHTML(homeSrv.icon || 'N9')}
+      </div>
+      <div class="rail-divider"></div>
+      <div class="server-pill utility-btn" onclick="openDiscoverModal()" title="Discover Servers">🧭</div>
+      <div class="server-pill utility-btn" onclick="openCreateServerModal()" title="Create a Server">+</div>
+      <div class="rail-divider"></div>
+    ` + joinedCustomSrvs.map(s => `
+      <div class="server-pill ${s.id === activeServerId ? 'active' : ''}" onclick="switchServer('${s.id}')" title="${escapeHTML(s.name)}">
+        ${escapeHTML(s.icon || s.name.slice(0, 2).toUpperCase())}
+      </div>
+    `).join("");
+  }
+
+  function renderServerWorkspace(user) {
+    const srv = state.servers[activeServerId] || DEFAULT_HOME_SERVER;
+    const perms = getMemberPerms(srv, user);
+
+    document.getElementById("current-server-name").textContent = srv.name;
+    document.getElementById("invite-code-pill").textContent = `Code: ${srv.id}`;
+
+    document.getElementById("btn-server-settings").classList.toggle("hidden", !perms.manage);
+    document.getElementById("btn-add-channel").classList.toggle("hidden", !perms.manage);
+    document.getElementById("btn-leave-server").classList.toggle("hidden", srv.id === "srv_netnine" || srv.ownerUid === user.uid);
+
+    const channels = Object.values(srv.channels || {}).sort((a, b) => (a.order || 99) - (b.order || 99));
+    if (!channels.some(c => c.id === activeChannelId) && channels.length) {
+      activeChannelId = channels[0].id;
+    }
+
+    document.getElementById("channel-items").innerHTML = channels.map(ch => `
+      <div class="channel-item ${ch.id === activeChannelId ? 'active' : ''}" onclick="switchChannel('${ch.id}')">
+        <div class="channel-left">
+          <span class="channel-hash">#</span>
+          <span>${escapeHTML(ch.name)}</span>
+        </div>
+        ${perms.manage && srv.id !== 'srv_netnine' && ch.id !== 'general' ? `<span style="color:var(--red); font-size:14px;" onclick="deleteChannel('${ch.id}', event)">&times;</span>` : ''}
+      </div>
+    `).join("");
+
+    const activeCh = (srv.channels && srv.channels[activeChannelId]) || { id: activeChannelId, name: activeChannelId, topic: "" };
+    document.getElementById("chat-title").textContent = activeCh.name;
+    document.getElementById("chat-topic").textContent = activeCh.topic || "";
+    document.getElementById("welcome-title").textContent = `Welcome to #${activeCh.name}!`;
+    document.getElementById("welcome-desc").textContent = `This is the start of the #${activeCh.name} channel on ${srv.name}.`;
+
+    const isHomeRules = srv.id === "srv_netnine" && activeCh.id === "rules";
+    const isHomeReports = srv.id === "srv_netnine" && activeCh.id === "reports";
+
+    document.getElementById("rules-block").classList.toggle("hidden", !isHomeRules);
+    if (isHomeRules) document.getElementById("rules-text-content").textContent = NETNINE_RULES_TEXT;
+    document.getElementById("reports-block").classList.toggle("hidden", !isHomeReports);
+
+    const muteBanner = document.getElementById("mute-banner");
+    const chatForm = document.getElementById("chat-form");
+    const globalMuted = user.mutedUntil && user.mutedUntil > Date.now();
+    const serverMuted = srv.muted && srv.muted[user.uid] > Date.now();
+
+    if (globalMuted || serverMuted) {
+      muteBanner.textContent = "You are currently muted and cannot send messages.";
+      muteBanner.classList.remove("hidden");
+      chatForm.classList.add("hidden");
+    } else if (activeCh.readonly && !perms.mod) {
+      muteBanner.textContent = isHomeReports
+        ? "Use the buttons above to submit a Report or Suggestion directly to Dev."
+        : "This channel is read-only.";
+      muteBanner.classList.remove("hidden");
+      chatForm.classList.add("hidden");
+    } else {
+      muteBanner.classList.add("hidden");
+      chatForm.classList.remove("hidden");
+      document.getElementById("msg-input").placeholder = `Message #${activeCh.name}`;
+    }
+
+    renderMessages(srv, user);
+    renderMembers(srv, perms);
+  }
+
+  function renderMessages(srv, me) {
+    const listEl = document.getElementById("messages-list");
+    const container = document.getElementById("messages-container");
+    const wasAtBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
+
+    const chMsgs = (state.messages[srv.id] && state.messages[srv.id][activeChannelId]) || {};
+    const msgs = Object.values(chMsgs).sort((a, b) => a.ts - b.ts);
+    let html = "";
+    let lastUid = null;
+    let lastTs = 0;
+
+    msgs.forEach(m => {
+      const liveUser = state.users[m.uid];
+      // Hide messages from deleted/pending-deletion accounts
+      if (liveUser && (liveUser.deletedByAdmin || (liveUser.pendingDeletionUntil && liveUser.pendingDeletionUntil > Date.now()))) return;
+
+      const displayName = liveUser ? liveUser.displayName : m.authorDisplay;
+      const showShield = liveUser ? (Boolean(liveUser.protected) && liveUser.showShield !== false) : Boolean(m.protected);
+      const showTrusted = liveUser ? (Boolean(liveUser.trusted) && liveUser.showTrusted !== false) : Boolean(m.trusted);
+      const showAnywhere = liveUser ? Boolean(liveUser.chatAnywhere) : Boolean(m.chatAnywhere);
+      const isGroupStart = m.uid !== lastUid || (m.ts - lastTs > 300000);
+      const timeStr = new Date(m.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+      let rankBadge = "";
+      if (liveUser && srv.members && srv.members[liveUser.uid] && Array.isArray(srv.members[liveUser.uid].ranks)) {
+        const firstRankId = srv.members[liveUser.uid].ranks[0];
+        const r = srv.ranks && srv.ranks[firstRankId];
+        if (r) rankBadge = `<span class="badge-role" style="background:${r.color}33; color:${r.color};">${escapeHTML(r.name)}</span>`;
+      }
+
+      // Deleting messages is strictly Dev-only; Trusted users can only edit their own messages
+      const canEdit = Boolean(me.trusted) && m.uid === me.uid;
+      const actionHtml = canEdit ? `
+        <div class="msg-actions">
+          <button class="msg-act-btn" onclick="editTrustedMessage('${m.id}')">Edit</button>
+        </div>` : "";
+
+      if (isGroupStart) {
+        const adminBadge = m.isAdmin ? `<span class="badge-dev">ADMIN</span>` : "";
+        const shieldBadge = !m.isAdmin && showShield ? `<span class="badge-shielded">🛡️ SHIELDED</span>` : "";
+        const trustedBadge = !m.isAdmin && showTrusted ? `<span class="badge-trusted">⭐ TRUSTED</span>` : "";
+        const anywhereBadge = !m.isAdmin && showAnywhere ? `<span class="badge-anywhere">🌐 CHAT ANYWHERE</span>` : "";
+
+        html += `
+          <div class="msg-row msg-group-start">
+            ${actionHtml}
+            <div class="msg-avatar" style="background:${m.isAdmin ? '#5865f2' : getAvatarColor(m.authorUser)}">
+              ${escapeHTML(displayName.slice(0, 2).toUpperCase())}
+            </div>
+            <div class="msg-header">
+              <span class="msg-author" style="${m.isAdmin ? 'color:#949cf7;' : ''}">${escapeHTML(displayName)}</span>
+              ${adminBadge}
+              ${shieldBadge}
+              ${trustedBadge}
+              ${anywhereBadge}
+              ${rankBadge}
+              <span class="msg-time">${timeStr}</span>
+            </div>
+            <div class="msg-text">${escapeHTML(m.text)}</div>
+          </div>`;
+      } else {
+        html += `
+          <div class="msg-row">
+            ${actionHtml}
+            <div class="msg-text">${escapeHTML(m.text)}</div>
+          </div>`;
+      }
+      lastUid = m.uid;
+      lastTs = m.ts;
+    });
+
+    listEl.innerHTML = html;
+    if (wasAtBottom) container.scrollTop = container.scrollHeight;
+  }
+
+  function renderMembers(srv, myPerms) {
+    const now = Date.now();
+    const allApproved = Object.values(state.users || {}).filter(u =>
+      u.status === "approved" && !u.deletedByAdmin && (!u.pendingDeletionUntil || u.pendingDeletionUntil <= now)
+    );
+    const srvMembers = srv.id === "srv_netnine"
+      ? allApproved
+      : allApproved.filter(u => srv.ownerUid === u.uid || (srv.members && srv.members[u.uid]));
+
+    const online = srvMembers.filter(u => u.lastSeen && (now - u.lastSeen < 45000));
+    const offline = srvMembers.filter(u => !u.lastSeen || (now - u.lastSeen >= 45000));
+
+    document.getElementById("online-count").textContent = `Online — ${online.length}`;
+    document.getElementById("offline-count").textContent = `Offline — ${offline.length}`;
+
+    const renderRow = (u, isOnline) => {
+      const showShield = u.protected && u.showShield !== false;
+      const showTrusted = u.trusted && u.showTrusted !== false;
+      const icons = `${showShield ? '🛡️' : ''}${showTrusted ? '⭐' : ''}${u.chatAnywhere ? '🌐' : ''}`;
+      const clickAttr = (myPerms.mod || myPerms.manage) ? `onclick="openMemberModal('${u.uid}')"` : "";
+      return `
+        <div class="member-item ${isOnline ? '' : 'offline'}" ${clickAttr}>
+          <div class="member-left">
+            <div class="avatar" style="width:28px; height:28px; font-size:11px; background:${getAvatarColor(u.username)}">
+              ${escapeHTML(u.displayName.slice(0, 2).toUpperCase())}
+              <span class="status-dot ${isOnline ? 'dot-online' : 'dot-offline'}"></span>
+            </div>
+            <div class="member-name">${escapeHTML(u.displayName)} ${icons}</div>
+          </div>
+        </div>
+      `;
+    };
+
+    document.getElementById("online-members").innerHTML = online.map(u => renderRow(u, true)).join("");
+    document.getElementById("offline-members").innerHTML = offline.map(u => renderRow(u, false)).join("");
+  }
+
+  function escapeHTML(str) {
+    return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  syncUI();
+  setInterval(syncUI, 10000);
+</script>
+</body>
+</html>

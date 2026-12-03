@@ -487,7 +487,6 @@
   </div>
 </div>
 
-<!-- Ticket Response Notification Window (FIFO order, hidden behind Killswitch/Maintenance) -->
 <div id="gate-ticket-response" class="fullscreen-gate hidden" style="z-index: 9500;">
   <div id="resp-card" class="state-card">
     <button onclick="acknowledgeTicketResponse()" style="position:absolute; top:12px; right:14px; background:none; border:none; color:var(--text-muted); font-size:22px; cursor:pointer;" title="Dismiss">&times;</button>
@@ -1010,13 +1009,11 @@ Thank you for reading the rules!!!`;
     typing: {}
   };
 
-  // Autofill saved username (editable textbox, never password)
   const savedLoginUser = localStorage.getItem("n9_saved_username");
   if (savedLoginUser) {
     document.getElementById("login-user").value = savedLoginUser;
   }
 
-  // Web Audio Ping Chime
   function playPingSound() {
     if (!prefs.pingSound) return;
     try {
@@ -1043,7 +1040,6 @@ Thank you for reading the rules!!!`;
     }
   }
 
-  // Away / Focus Presence Tracking
   function updatePresenceHeartbeat() {
     if (!currentUserId || !state.users[currentUserId]) return;
     const u = state.users[currentUserId];
@@ -1171,20 +1167,22 @@ Thank you for reading the rules!!!`;
     db.ref("logs/" + id).set({ id, uid, action: action.slice(0, 200), ts: Date.now() }).catch(() => {});
   }
 
-  // Dynamic substring profanity filter (matches "fuck" inside "fucking", masks with exact char length)
+  // Supports both legacy strings (case-insensitive) and { word, caseSensitive } objects
   function filterMessageServerSide(text) {
     let cleaned = text;
     const list = Array.isArray(state.blockedWords) ? state.blockedWords : Object.values(state.blockedWords || {});
-    list.forEach(word => {
+    list.forEach(entry => {
+      if (!entry) return;
+      const word = typeof entry === "string" ? entry : entry.word;
+      const caseSensitive = typeof entry === "object" && Boolean(entry.caseSensitive);
       if (!word) return;
       const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const regex = new RegExp(escaped, "gi");
+      const regex = new RegExp(escaped, caseSensitive ? "g" : "gi");
       cleaned = cleaned.replace(regex, (m) => "*".repeat(m.length));
     });
     return cleaned;
   }
 
-  // Spam check: block more than 2 identical consecutive words
   function hasRepeatedWordSpam(text) {
     const words = text.trim().toLowerCase().split(/\s+/);
     let streak = 1;
@@ -1337,7 +1335,6 @@ Thank you for reading the rules!!!`;
         return showAuthAlert("Invalid username or password.");
       }
 
-      // Save username to localStorage for next visit (never save password)
       localStorage.setItem("n9_saved_username", username);
 
       currentUserId = user.uid;
@@ -1853,7 +1850,6 @@ Thank you for reading the rules!!!`;
     closeModal("member-modal");
   }
 
-  // Reports & Suggestions
   function openTicketModal(type) {
     currentTicketType = type;
     document.getElementById("ticket-modal-title").textContent = type === "report" ? "🚨 Report an Issue" : "💡 Suggest an Idea";
@@ -1894,14 +1890,12 @@ Thank you for reading the rules!!!`;
     syncUI();
   }
 
-  // Typing Indicator & @Mention Autocomplete
   function handleChatTyping() {
     const input = document.getElementById("msg-input");
     const val = input.value;
     const user = state.users[currentUserId];
     if (!user) return;
 
-    // @mention autocomplete popup
     const popup = document.getElementById("mention-popup");
     const match = val.match(/(?:^|\s)@([a-z0-9_.-]*)$/i);
     if (match) {
@@ -2125,7 +2119,6 @@ Thank you for reading the rules!!!`;
       [gateKill, gateMaint, gateResp, gateDelNotice, gatePendingDel, gateLocked, gateAuth, appShell].forEach(el => el.classList.add("hidden"));
     };
 
-    // Killswitch and Maintenance always override & hide response windows
     if (state.system.killswitch) {
       hideAll();
       gateKill.classList.remove("hidden");
@@ -2197,7 +2190,6 @@ Thank you for reading the rules!!!`;
     hideAll();
     appShell.classList.remove("hidden");
 
-    // Check unviewed Dev responses to Reports/Suggestions (FIFO: first responded comes first)
     const unviewedResponses = Object.values(state.tickets || {})
       .filter(t => t && t.uid === user.uid && t.response && !t.responseViewed)
       .sort((a, b) => (a.respondedAt || a.ts) - (b.respondedAt || b.ts));
@@ -2455,7 +2447,6 @@ Thank you for reading the rules!!!`;
 
     let html = "";
 
-    // Custom Servers: Owner section on top, then separate sections for each custom Role/Rank
     if (srv.id !== "srv_netnine") {
       const placedUids = new Set();
       const ownerUser = srvMembers.find(u => u.uid === srv.ownerUid);

@@ -1,6 +1,8 @@
 name: NetNine Gemini AI Responder
 
 on:
+  schedule:
+    - cron: '*/5 * * * *'
   repository_dispatch:
     types: [netnine-ai-prompt]
   workflow_dispatch:
@@ -79,7 +81,6 @@ jobs:
                 continue;
               }
 
-              // Remove immediately to prevent duplicate processing
               await fbSet(`aiQueue/${job.id}`, null);
 
               const user = await fbGet(`users/${job.uid}`);
@@ -94,7 +95,6 @@ jobs:
               if (srv.banned && srv.banned[user.uid]) continue;
               if (srv.muted && srv.muted[user.uid] > now) continue;
 
-              // Server-side enforcement of character & rate limits
               const maxChars = Math.max(20, Number(system.aiMaxChars) || 180);
               const maxTokens = Math.max(30, Number(system.aiMaxTokens) || 120);
               const safePrompt = filterProfanity(String(job.prompt).trim().slice(0, maxChars), blockedWords);

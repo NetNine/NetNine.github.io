@@ -56,6 +56,50 @@ jobs:
             return cleaned;
           }
 
+          async function callGeminiInteraction(prompt, maxTokens) {
+            const models = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3-flash-preview"];
+            let lastDiag = "No response generated.";
+
+            for (const model of models) {
+              const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "x-goog-api-key": GEMINI_API_KEY
+                },
+                body: JSON.stringify({
+                  model,
+                  input: prompt,
+                  store: false,
+                  generation_config: { max_output_tokens: maxTokens }
+                })
+              });
+              const data = await res.json();
+              console.log(`Model ${model} HTTP ${res.status}:`, JSON.stringify(data).slice(0, 400));
+
+              if (Array.isArray(data?.outputs)) {
+                const textParts = data.outputs
+                  .filter(o => o && (o.type === "text" || typeof o.text === "string"))
+                  .map(o => o.text)
+                  .filter(Boolean);
+                if (textParts.length > 0) return textParts.join("\n");
+              }
+
+              if (typeof data?.output_text === "string" && data.output_text.trim()) {
+                return data.output_text;
+              }
+
+              const errMsg = data?.error?.message || (data?.status ? `Status: ${data.status}` : JSON.stringify(data).slice(0, 220));
+              lastDiag = `[${model}] ${errMsg}`;
+
+              if (res.status === 404 || /not found|not supported|no longer available/i.test(errMsg)) {
+                continue;
+              }
+              break;
+            }
+            return lastDiag;
+          }
+
           (async () => {
             const queue = await fbGet("aiQueue");
             if (!queue || typeof queue !== "object") {
@@ -126,29 +170,7 @@ jobs:
               }
 
               try {
-                const gemRes = await fetch(
-                  "https://generativelanguage.googleapis.com/v1beta/interactions",
-                  {
-                    method: "POST",
-                    headers: {
-                      "Content-Type": "application/json",
-                      "x-goog-api-key": GEMINI_API_KEY
-                    },
-                    body: JSON.stringify({
-                      model: "gemini-3.5-flash-lite",
-                      input: safePrompt,
-                      store: false,
-                      generation_config: { max_output_tokens: maxTokens }
-                    })
-                  }
-                );
-                const gemData = await gemRes.json();
-                const textOut = Array.isArray(gemData?.outputs)
-                  ? gemData.outputs.filter(o => o.type === "text" && o.text).map(o => o.text).join("\n")
-                  : "";
-                const rawReply = textOut
-                  || gemData?.error?.message
-                  || "No response generated.";
+                const rawReply = await callGeminiInteraction(safePrompt, maxTokens);
                 const cleanReply = filterProfanity(rawReply.trim(), blockedWords).slice(0, 1200);
 
                 const replyId = `ai_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;

@@ -58,35 +58,33 @@ jobs:
 
           function extractInteractionText(data) {
             if (!data || typeof data !== "object") return "";
-            if (typeof data.output_text === "string" && data.output_text.trim()) return data.output_text;
+            if (typeof data.output_text === "string" && data.output_text.trim()) return data.output_text.trim();
 
+            const skipKeys = new Set(["type", "role", "id", "status", "model", "object", "finish_reason", "finishReason", "index", "mime_type", "mimeType"]);
             const chunks = [];
-            function walk(node) {
-              if (!node) return;
+
+            function collectStrings(node, keyName = "") {
+              if (node === null || node === undefined) return;
               if (typeof node === "string") {
-                if (node.trim()) chunks.push(node);
+                if (!skipKeys.has(keyName) && node.trim()) chunks.push(node.trim());
                 return;
               }
               if (Array.isArray(node)) {
-                for (const item of node) walk(item);
+                for (const item of node) collectStrings(item, keyName);
                 return;
               }
               if (typeof node === "object") {
-                if (node.type === "thought") return;
-                if (typeof node.text === "string" && node.text.trim()) {
-                  chunks.push(node.text);
-                  return;
+                if (node.type === "thought" || node.thought === true) return;
+                for (const [k, v] of Object.entries(node)) {
+                  if (!skipKeys.has(k)) collectStrings(v, k);
                 }
-                if (node.content !== undefined) walk(node.content);
-                if (node.parts !== undefined) walk(node.parts);
-                if (node.message !== undefined) walk(node.message);
-                if (node.value !== undefined && typeof node.value === "string") chunks.push(node.value);
               }
             }
 
-            if (data.outputs !== undefined) walk(data.outputs);
-            if (!chunks.length && data.output !== undefined) walk(data.output);
-            if (!chunks.length && data.candidates !== undefined) walk(data.candidates);
+            if (data.outputs !== undefined) collectStrings(data.outputs);
+            if (!chunks.length && data.output !== undefined) collectStrings(data.output);
+            if (!chunks.length && data.candidates !== undefined) collectStrings(data.candidates);
+            if (!chunks.length && data.response !== undefined) collectStrings(data.response);
             return chunks.join("\n").trim();
           }
 
@@ -109,13 +107,13 @@ jobs:
                 })
               });
               const data = await res.json();
-              console.log(`Model ${model} HTTP ${res.status}:`, JSON.stringify(data).slice(0, 600));
+              console.log(`Model ${model} HTTP ${res.status}:`, JSON.stringify(data));
 
               const extracted = extractInteractionText(data);
               if (extracted) return extracted;
 
               const errMsg = data?.error?.message
-                || (data?.outputs ? `Outputs: ${JSON.stringify(data.outputs).slice(0, 240)}` : JSON.stringify(data).slice(0, 240));
+                || (data?.outputs ? `Outputs: ${JSON.stringify(data.outputs)}` : JSON.stringify(data));
               lastDiag = `[${model}] ${errMsg}`;
 
               if (res.status === 404 || /not found|not supported|no longer available/i.test(errMsg)) {

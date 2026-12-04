@@ -127,18 +127,26 @@ jobs:
 
               try {
                 const gemRes = await fetch(
-                  `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+                  "https://generativelanguage.googleapis.com/v1beta/interactions",
                   {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
+                    headers: {
+                      "Content-Type": "application/json",
+                      "x-goog-api-key": GEMINI_API_KEY
+                    },
                     body: JSON.stringify({
-                      contents: [{ parts: [{ text: safePrompt }] }],
-                      generationConfig: { maxOutputTokens: maxTokens }
+                      model: "gemini-3.5-flash-lite",
+                      input: safePrompt,
+                      store: false,
+                      generation_config: { max_output_tokens: maxTokens }
                     })
                   }
                 );
                 const gemData = await gemRes.json();
-                const rawReply = gemData?.candidates?.[0]?.content?.parts?.[0]?.text
+                const textOut = Array.isArray(gemData?.outputs)
+                  ? gemData.outputs.filter(o => o.type === "text" && o.text).map(o => o.text).join("\n")
+                  : "";
+                const rawReply = textOut
                   || gemData?.error?.message
                   || "No response generated.";
                 const cleanReply = filterProfanity(rawReply.trim(), blockedWords).slice(0, 1200);

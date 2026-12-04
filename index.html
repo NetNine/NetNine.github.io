@@ -1027,8 +1027,7 @@ Thank you for reading the rules!!!`;
       aiMaxPrompts: 1,
       aiWindowMinutes: 30,
       aiMaxChars: 180,
-      aiMaxTokens: 120,
-      aiEndpointUrl: ""
+      aiMaxTokens: 120
     },
     blockedWords: [],
     users: {},
@@ -2094,57 +2093,15 @@ Thank you for reading the rules!!!`;
     }
     appendLog(user.uid, `[AI Prompt in ${srv.name} #${ch.name || activeChannelId}] "${filteredPrompt.slice(0, 60)}"`);
 
-    const endpoint = (state.system.aiEndpointUrl || "").trim();
-    const aiMsgId = "ai_" + (now + 1) + "_" + Math.random().toString(36).slice(2, 6);
-
-    if (!endpoint) {
-      dbSet(`messages/${activeServerId}/${activeChannelId}/${aiMsgId}`, {
-        id: aiMsgId,
-        uid: "GEMINI_AI",
-        authorDisplay: "Gemini AI",
-        authorUser: "gemini",
-        isAiReply: true,
-        text: `@${user.username} Gemini AI backend endpoint is not configured yet in Dev Console → Gemini AI & Limits.`,
-        ts: Date.now()
-      });
-      return;
-    }
-
-    try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: filteredPrompt,
-          maxOutputTokens: Number(state.system.aiMaxTokens) || 120,
-          uid: user.uid,
-          username: user.username
-        })
-      });
-      const data = await res.json();
-      const rawReply = String(data.reply || data.text || "No response returned.").trim();
-      const safeReply = filterMessageServerSide(rawReply).slice(0, 1200);
-
-      dbSet(`messages/${activeServerId}/${activeChannelId}/${aiMsgId}`, {
-        id: aiMsgId,
-        uid: "GEMINI_AI",
-        authorDisplay: "Gemini AI",
-        authorUser: "gemini",
-        isAiReply: true,
-        text: `@${user.username} ${safeReply}`,
-        ts: Date.now()
-      });
-    } catch (err) {
-      dbSet(`messages/${activeServerId}/${activeChannelId}/${aiMsgId}`, {
-        id: aiMsgId,
-        uid: "GEMINI_AI",
-        authorDisplay: "Gemini AI",
-        authorUser: "gemini",
-        isAiReply: true,
-        text: `@${user.username} Gemini AI request failed (${err.message}).`,
-        ts: Date.now()
-      });
-    }
+    const jobId = "job_" + now + "_" + Math.random().toString(36).slice(2, 6);
+    await dbSet(`aiQueue/${jobId}`, {
+      id: jobId,
+      uid: user.uid,
+      srvId: activeServerId,
+      chId: activeChannelId,
+      prompt: filteredPrompt,
+      ts: now
+    });
   }
 
   function sendMessage(e) {

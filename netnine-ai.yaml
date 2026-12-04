@@ -60,31 +60,35 @@ jobs:
             if (!data || typeof data !== "object") return "";
             if (typeof data.output_text === "string" && data.output_text.trim()) return data.output_text.trim();
 
-            const skipKeys = new Set(["type", "role", "id", "status", "model", "object", "finish_reason", "finishReason", "index", "mime_type", "mimeType"]);
             const chunks = [];
-
-            function collectStrings(node, keyName = "") {
-              if (node === null || node === undefined) return;
-              if (typeof node === "string") {
-                if (!skipKeys.has(keyName) && node.trim()) chunks.push(node.trim());
-                return;
-              }
-              if (Array.isArray(node)) {
-                for (const item of node) collectStrings(item, keyName);
-                return;
-              }
-              if (typeof node === "object") {
-                if (node.type === "thought" || node.thought === true) return;
-                for (const [k, v] of Object.entries(node)) {
-                  if (!skipKeys.has(k)) collectStrings(v, k);
+            if (Array.isArray(data.steps)) {
+              for (const step of data.steps) {
+                if (!step || step.type === "thought") continue;
+                if (typeof step.text === "string" && step.text.trim()) chunks.push(step.text.trim());
+                if (Array.isArray(step.content)) {
+                  for (const part of step.content) {
+                    if (part && part.type !== "thought" && typeof part.text === "string" && part.text.trim()) {
+                      chunks.push(part.text.trim());
+                    }
+                  }
                 }
               }
             }
 
-            if (data.outputs !== undefined) collectStrings(data.outputs);
-            if (!chunks.length && data.output !== undefined) collectStrings(data.output);
-            if (!chunks.length && data.candidates !== undefined) collectStrings(data.candidates);
-            if (!chunks.length && data.response !== undefined) collectStrings(data.response);
+            if (!chunks.length && Array.isArray(data.outputs)) {
+              for (const out of data.outputs) {
+                if (!out || out.type === "thought") continue;
+                if (typeof out.text === "string" && out.text.trim()) chunks.push(out.text.trim());
+                if (Array.isArray(out.content)) {
+                  for (const part of out.content) {
+                    if (part && part.type !== "thought" && typeof part.text === "string" && part.text.trim()) {
+                      chunks.push(part.text.trim());
+                    }
+                  }
+                }
+              }
+            }
+
             return chunks.join("\n").trim();
           }
 
@@ -112,8 +116,7 @@ jobs:
               const extracted = extractInteractionText(data);
               if (extracted) return extracted;
 
-              const errMsg = data?.error?.message
-                || (data?.outputs ? `Outputs: ${JSON.stringify(data.outputs)}` : JSON.stringify(data));
+              const errMsg = data?.error?.message || JSON.stringify(data);
               lastDiag = `[${model}] ${errMsg}`;
 
               if (res.status === 404 || /not found|not supported|no longer available/i.test(errMsg)) {

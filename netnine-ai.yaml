@@ -1,0 +1,170 @@
+name: NetNine Gemini AI Responder
+
+on:
+  repository_dispatch:
+    types: [netnine-ai-prompt]
+  workflow_dispatch:
+
+concurrency:
+  group: netnine-ai-queue
+  cancel-in-progress: false
+
+jobs:
+  process-ai-queue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Process NetNine AI Queue Securely
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FIREBASE_DB_SECRET: ${{ secrets.FIREBASE_DB_SECRET }}
+          FIREBASE_DB_URL: "https://server-sync-service-default-rtdb.firebaseio.com"
+        run: |
+          node -e '
+          const { GEMINI_API_KEY, FIREBASE_DB_SECRET, FIREBASE_DB_URL } = process.env;
+          if (!GEMINI_API_KEY || !FIREBASE_DB_SECRET) {
+            console.error("Missing required GitHub Secrets: GEMINI_API_KEY or FIREBASE_DB_SECRET");
+            process.exit(1);
+          }
+
+          async function fbGet(path) {
+            const res = await fetch(`${FIREBASE_DB_URL}/${path}.json?auth=${FIREBASE_DB_SECRET}`);
+            return res.json();
+          }
+
+          async function fbSet(path, data) {
+            await fetch(`${FIREBASE_DB_URL}/${path}.json?auth=${FIREBASE_DB_SECRET}`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(data)
+            });
+          }
+
+          function filterProfanity(text, blockedWords) {
+            let cleaned = String(text || "");
+            const list = Array.isArray(blockedWords) ? blockedWords : Object.values(blockedWords || {});
+            for (const entry of list) {
+              if (!entry) continue;
+              const word = typeof entry === "string" ? entry : entry.word;
+              const cs = typeof entry === "object" && Boolean(entry.caseSensitive);
+              if (!word) continue;
+              const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+              cleaned = cleaned.replace(new RegExp(escaped, cs ? "g" : "gi"), (m) => "*".repeat(m.length));
+            }
+            return cleaned;
+          }
+
+          (async () => {
+            const queue = await fbGet("aiQueue");
+            if (!queue || typeof queue !== "object") {
+              console.log("aiQueue is empty.");
+              return;
+            }
+
+            const system = (await fbGet("system")) || {};
+            const blockedWords = (await fbGet("blockedWords")) || [];
+            const now = Date.now();
+
+            if (system.killswitch || system.maintenance || system.aiEnabled === false) {
+              console.log("AI or system disabled; clearing queue.");
+              await fbSet("aiQueue", null);
+              return;
+            }
+
+            const jobs = Object.values(queue).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+
+            for (const job of jobs) {
+              if (!job || !job.id || !job.uid || !job.srvId || !job.chId || !job.prompt) {
+                if (job && job.id) await fbSet(`aiQueue/${job.id}`, null);
+                continue;
+              }
+
+              // Remove immediately to prevent duplicate processing
+              await fbSet(`aiQueue/${job.id}`, null);
+
+              const user = await fbGet(`users/${job.uid}`);
+              if (!user || user.status !== "approved" || user.deletedByAdmin || user.aiBlocked) {
+                continue;
+              }
+              if (user.mutedUntil && user.mutedUntil > now) continue;
+              if (user.tempBannedUntil && user.tempBannedUntil > now) continue;
+
+              const srv = await fbGet(`servers/${job.srvId}`);
+              if (!srv || srv.pendingDeletion) continue;
+              if (srv.banned && srv.banned[user.uid]) continue;
+              if (srv.muted && srv.muted[user.uid] > now) continue;
+
+              // Server-side enforcement of character & rate limits
+              const maxChars = Math.max(20, Number(system.aiMaxChars) || 180);
+              const maxTokens = Math.max(30, Number(system.aiMaxTokens) || 120);
+              const safePrompt = filterProfanity(String(job.prompt).trim().slice(0, maxChars), blockedWords);
+              if (!safePrompt) continue;
+
+              const bypass = Boolean(user.isDev || user.protected);
+              const maxPrompts = Math.max(1, Number(user.aiCustomMaxPrompts) || Number(system.aiMaxPrompts) || 1);
+              const windowMins = Math.max(1, Number(user.aiCustomWindowMinutes) || Number(system.aiWindowMinutes) || 30);
+              const windowMs = windowMins * 60000;
+              const existingTs = Array.isArray(user.aiPromptTimestamps) ? user.aiPromptTimestamps : [];
+              const recentTs = existingTs.filter(t => (now - t) < windowMs);
+
+              if (!bypass && recentTs.length >= maxPrompts) {
+                const denyId = `ai_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                await fbSet(`messages/${job.srvId}/${job.chId}/${denyId}`, {
+                  id: denyId,
+                  uid: "GEMINI_AI",
+                  authorDisplay: "Gemini AI",
+                  authorUser: "gemini",
+                  isAiReply: true,
+                  text: `@${user.username} Rate limit exceeded (${maxPrompts} prompt per ${windowMins}m).`,
+                  ts: Date.now()
+                });
+                continue;
+              }
+
+              if (!bypass) {
+                await fbSet(`users/${user.uid}/aiPromptTimestamps`, [...recentTs, Date.now()]);
+              }
+
+              try {
+                const gemRes = await fetch(
+                  `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      contents: [{ parts: [{ text: safePrompt }] }],
+                      generationConfig: { maxOutputTokens: maxTokens }
+                    })
+                  }
+                );
+                const gemData = await gemRes.json();
+                const rawReply = gemData?.candidates?.[0]?.content?.parts?.[0]?.text
+                  || gemData?.error?.message
+                  || "No response generated.";
+                const cleanReply = filterProfanity(rawReply.trim(), blockedWords).slice(0, 1200);
+
+                const replyId = `ai_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                await fbSet(`messages/${job.srvId}/${job.chId}/${replyId}`, {
+                  id: replyId,
+                  uid: "GEMINI_AI",
+                  authorDisplay: "Gemini AI",
+                  authorUser: "gemini",
+                  isAiReply: true,
+                  text: `@${user.username} ${cleanReply}`,
+                  ts: Date.now()
+                });
+              } catch (err) {
+                const errId = `ai_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+                await fbSet(`messages/${job.srvId}/${job.chId}/${errId}`, {
+                  id: errId,
+                  uid: "GEMINI_AI",
+                  authorDisplay: "Gemini AI",
+                  authorUser: "gemini",
+                  isAiReply: true,
+                  text: `@${user.username} Gemini AI error: ${err.message}`,
+                  ts: Date.now()
+                });
+              }
+            }
+          })();
+          '

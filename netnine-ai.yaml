@@ -29,6 +29,8 @@ jobs:
             process.exit(1);
           }
 
+          const NETNINE_SYSTEM_PROMPT = "You are NetNine Assistant, a helpful, concise chat assistant inside the NetNine platform. Look up facts and answer the user'\''s question directly, accurately, and briefly in plain chat text. This is a strict one-shot command with no conversation history and no follow-up messages: NEVER ask questions, NEVER offer further help, and NEVER mention follow-up prompts.";
+
           async function fbGet(path) {
             const res = await fetch(`${FIREBASE_DB_URL}/${path}.json?auth=${FIREBASE_DB_SECRET}`);
             return res.json();
@@ -105,6 +107,7 @@ jobs:
                 },
                 body: JSON.stringify({
                   model,
+                  system_instruction: NETNINE_SYSTEM_PROMPT,
                   input: prompt,
                   store: false,
                   generation_config: { max_output_tokens: maxTokens }

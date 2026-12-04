@@ -56,6 +56,40 @@ jobs:
             return cleaned;
           }
 
+          function extractInteractionText(data) {
+            if (!data || typeof data !== "object") return "";
+            if (typeof data.output_text === "string" && data.output_text.trim()) return data.output_text;
+
+            const chunks = [];
+            function walk(node) {
+              if (!node) return;
+              if (typeof node === "string") {
+                if (node.trim()) chunks.push(node);
+                return;
+              }
+              if (Array.isArray(node)) {
+                for (const item of node) walk(item);
+                return;
+              }
+              if (typeof node === "object") {
+                if (node.type === "thought") return;
+                if (typeof node.text === "string" && node.text.trim()) {
+                  chunks.push(node.text);
+                  return;
+                }
+                if (node.content !== undefined) walk(node.content);
+                if (node.parts !== undefined) walk(node.parts);
+                if (node.message !== undefined) walk(node.message);
+                if (node.value !== undefined && typeof node.value === "string") chunks.push(node.value);
+              }
+            }
+
+            if (data.outputs !== undefined) walk(data.outputs);
+            if (!chunks.length && data.output !== undefined) walk(data.output);
+            if (!chunks.length && data.candidates !== undefined) walk(data.candidates);
+            return chunks.join("\n").trim();
+          }
+
           async function callGeminiInteraction(prompt, maxTokens) {
             const models = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-3-flash-preview"];
             let lastDiag = "No response generated.";
@@ -75,21 +109,13 @@ jobs:
                 })
               });
               const data = await res.json();
-              console.log(`Model ${model} HTTP ${res.status}:`, JSON.stringify(data).slice(0, 400));
+              console.log(`Model ${model} HTTP ${res.status}:`, JSON.stringify(data).slice(0, 600));
 
-              if (Array.isArray(data?.outputs)) {
-                const textParts = data.outputs
-                  .filter(o => o && (o.type === "text" || typeof o.text === "string"))
-                  .map(o => o.text)
-                  .filter(Boolean);
-                if (textParts.length > 0) return textParts.join("\n");
-              }
+              const extracted = extractInteractionText(data);
+              if (extracted) return extracted;
 
-              if (typeof data?.output_text === "string" && data.output_text.trim()) {
-                return data.output_text;
-              }
-
-              const errMsg = data?.error?.message || (data?.status ? `Status: ${data.status}` : JSON.stringify(data).slice(0, 220));
+              const errMsg = data?.error?.message
+                || (data?.outputs ? `Outputs: ${JSON.stringify(data.outputs).slice(0, 240)}` : JSON.stringify(data).slice(0, 240));
               lastDiag = `[${model}] ${errMsg}`;
 
               if (res.status === 404 || /not found|not supported|no longer available/i.test(errMsg)) {

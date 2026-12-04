@@ -309,6 +309,10 @@
     background: rgba(240, 178, 50, 0.1);
     border-left: 3px solid var(--yellow);
   }
+  .msg-row.msg-ai-reply {
+    background: rgba(88, 101, 242, 0.08);
+    border-left: 3px solid var(--brand);
+  }
   .msg-avatar {
     position: absolute; left: 16px; top: 4px;
     width: 40px; height: 40px; border-radius: 50%;
@@ -337,6 +341,11 @@
     font-size: 10px; font-weight: 700; padding: 1px 6px;
     border-radius: 3px; text-transform: uppercase;
   }
+  .badge-ai {
+    background: rgba(0, 168, 252, 0.28); color: #7ce8ff;
+    font-size: 10px; font-weight: 700; padding: 1px 6px;
+    border-radius: 3px; text-transform: uppercase;
+  }
   .badge-role {
     font-size: 10px; font-weight: 700; padding: 1px 6px;
     border-radius: 3px; text-transform: uppercase;
@@ -360,6 +369,7 @@
     font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 3px; cursor: pointer;
   }
   .msg-act-btn:hover { background: var(--bg-modifier-hover); color: #fff; }
+  .msg-act-btn.del-btn:hover { background: var(--red); color: #fff; }
 
   .typing-bar {
     min-height: 20px; padding: 0 18px 4px 18px;
@@ -685,7 +695,7 @@
       <div class="chat-input-wrapper">
         <div id="mute-banner" class="mute-notice hidden"></div>
         <form id="chat-form" class="chat-input-box" onsubmit="sendMessage(event)">
-          <input type="text" id="msg-input" placeholder="Message #general" autocomplete="off" maxlength="1500" oninput="handleChatTyping()" />
+          <input type="text" id="msg-input" placeholder="Message #general (or /ai prompt)" autocomplete="off" maxlength="1500" oninput="handleChatTyping()" />
           <button type="submit" class="send-btn">Send</button>
         </form>
       </div>
@@ -717,6 +727,14 @@
           <div style="font-size:12px; color:var(--text-muted);">Show unread count like (3) NetNine on the browser tab</div>
         </div>
         <input type="checkbox" id="prof-titlecount-check" style="width:20px; height:20px; cursor:pointer;" onchange="togglePrefSetting('titleCounter', this.checked)" />
+      </div>
+
+      <div id="dev-toggle-box" class="toggle-row hidden">
+        <div>
+          <strong style="color:var(--header-primary); font-size:14px;">💻 Dev Badge</strong>
+          <div style="font-size:12px; color:var(--text-muted);">Display your Dev badge next to your name (permissions stay active)</div>
+        </div>
+        <input type="checkbox" id="prof-dev-check" style="width:20px; height:20px; cursor:pointer;" onchange="toggleDevTag(this.checked)" />
       </div>
 
       <div id="shield-toggle-box" class="toggle-row hidden">
@@ -1000,7 +1018,18 @@ Thank you for reading the rules!!!`;
   };
 
   let state = {
-    system: { killswitch: false, maintenance: false, maintenanceMessage: "", bannerText: "" },
+    system: {
+      killswitch: false,
+      maintenance: false,
+      maintenanceMessage: "",
+      bannerText: "",
+      aiEnabled: true,
+      aiMaxPrompts: 1,
+      aiWindowMinutes: 30,
+      aiMaxChars: 180,
+      aiMaxTokens: 120,
+      aiEndpointUrl: ""
+    },
     blockedWords: [],
     users: {},
     servers: { srv_netnine: DEFAULT_HOME_SERVER },
@@ -1093,7 +1122,7 @@ Thank you for reading the rules!!!`;
 
   function attachListeners() {
     db.ref("system").on("value", (s) => {
-      if (s.val()) state.system = s.val();
+      if (s.val()) state.system = { ...state.system, ...s.val() };
       syncUI();
     });
     db.ref("blockedWords").on("value", (s) => {
@@ -1167,7 +1196,6 @@ Thank you for reading the rules!!!`;
     db.ref("logs/" + id).set({ id, uid, action: action.slice(0, 200), ts: Date.now() }).catch(() => {});
   }
 
-  // Supports both legacy strings (case-insensitive) and { word, caseSensitive } objects
   function filterMessageServerSide(text) {
     let cleaned = text;
     const list = Array.isArray(state.blockedWords) ? state.blockedWords : Object.values(state.blockedWords || {});
@@ -1286,11 +1314,18 @@ Thank you for reading the rules!!!`;
         note,
         devNote: "",
         status: "pending",
+        isDev: false,
+        showDev: true,
         protected: false,
         showShield: true,
         trusted: false,
         showTrusted: true,
+        chatAnywhereGranted: false,
         chatAnywhere: false,
+        aiBlocked: false,
+        aiCustomMaxPrompts: null,
+        aiCustomWindowMinutes: null,
+        aiPromptTimestamps: [],
         devBlock: false,
         mutedUntil: 0,
         tempBannedUntil: 0,
@@ -1430,6 +1465,10 @@ Thank you for reading the rules!!!`;
     updateDocumentTitle();
   }
 
+  function toggleDevTag(checked) {
+    dbSet(`users/${currentUserId}/showDev`, checked);
+  }
+
   function toggleShieldTag(checked) {
     dbSet(`users/${currentUserId}/showShield`, checked);
   }
@@ -1440,7 +1479,7 @@ Thank you for reading the rules!!!`;
 
   function toggleChatAnywhereSelf(checked) {
     const user = state.users[currentUserId];
-    if (!user || !user.trusted) return;
+    if (!user || !user.chatAnywhereGranted) return;
     dbSet(`users/${currentUserId}/chatAnywhere`, checked);
   }
 
@@ -1459,7 +1498,7 @@ Thank you for reading the rules!!!`;
   }
 
   function hasGlobalBypass(user) {
-    return Boolean(user && (user.protected || user.chatAnywhere));
+    return Boolean(user && (user.protected || (user.chatAnywhereGranted && user.chatAnywhere)));
   }
 
   function canJoinServer(srv, user) {
@@ -1476,6 +1515,7 @@ Thank you for reading the rules!!!`;
   function getMemberPerms(srv, user) {
     if (!srv || !user) return {};
     const isGlobalShielded = Boolean(user.protected);
+    const isDevUser = Boolean(user.isDev);
     const isHome = srv.id === "srv_netnine";
     const isOwner = srv.ownerUid === user.uid || (isHome && isGlobalShielded);
     const memberData = (srv.members && srv.members[user.uid]) || {};
@@ -1484,16 +1524,21 @@ Thank you for reading the rules!!!`;
 
     let manage = isOwner;
     let mod = isOwner;
+    let canKickMute = isOwner || isDevUser;
+    let canDeleteOthers = isOwner || isDevUser;
     let block = Boolean(user.devBlock) || isGlobalShielded;
 
     userRankIds.forEach(rId => {
       const r = ranks[rId];
       if (!r) return;
       if (r.manage) manage = true;
-      if (r.mod) mod = true;
+      if (r.mod) {
+        mod = true;
+        canKickMute = true;
+      }
     });
 
-    return { isOwner, manage, mod, block, isGlobalShielded };
+    return { isOwner, manage, mod, canKickMute, canDeleteOthers, block, isGlobalShielded, isDevUser };
   }
 
   function switchServer(srvId) {
@@ -1754,7 +1799,7 @@ Thank you for reading the rules!!!`;
 
     const myPerms = getMemberPerms(srv, me);
     const targetPerms = getMemberPerms(srv, target);
-    if (!myPerms.mod && !myPerms.manage) return;
+    if (!myPerms.canKickMute && !myPerms.manage) return;
 
     document.getElementById("mem-modal-title").textContent = `${target.displayName} (@${target.username})`;
     document.getElementById("mem-modal-sub").textContent = targetPerms.block
@@ -1783,19 +1828,50 @@ Thank you for reading the rules!!!`;
       document.getElementById("mem-ranks-section").innerHTML = "";
     }
 
-    const canPunish = myPerms.mod && !targetPerms.block;
+    const canPunish = myPerms.canKickMute && !targetPerms.block;
     if (canPunish && targetUid !== currentUserId) {
-      const isMuted = srv.muted && srv.muted[targetUid] > Date.now();
-      document.getElementById("mem-mod-actions").innerHTML = `
-        <button class="btn-secondary" onclick="serverMuteUser('${targetUid}')">${isMuted ? 'Unmute in Server' : 'Server Mute (15m)'}</button>
-        <button class="btn-secondary" onclick="serverKickUser('${targetUid}')">Kick from Server</button>
-        <button class="btn-danger" onclick="serverBanUser('${targetUid}')">Ban from Server</button>
-      `;
+      const isGlobalMuted = target.mutedUntil && target.mutedUntil > Date.now();
+      const isServerMuted = srv.muted && srv.muted[targetUid] > Date.now();
+      let btns = "";
+
+      if (activeServerId === "srv_netnine" && myPerms.isDevUser && !myPerms.isGlobalShielded) {
+        btns += `
+          <button class="btn-secondary" onclick="devQuickMuteGlobal('${targetUid}')">${isGlobalMuted ? 'Unmute User' : 'Mute User (15m)'}</button>
+          <button class="btn-danger" onclick="devQuickKickGlobal('${targetUid}')">Kick User</button>
+        `;
+      } else {
+        btns += `
+          <button class="btn-secondary" onclick="serverMuteUser('${targetUid}')">${isServerMuted ? 'Unmute in Server' : 'Server Mute (15m)'}</button>
+          <button class="btn-secondary" onclick="serverKickUser('${targetUid}')">Kick from Server</button>
+        `;
+        if (myPerms.mod && activeServerId !== "srv_netnine") {
+          btns += `<button class="btn-danger" onclick="serverBanUser('${targetUid}')">Ban from Server</button>`;
+        }
+      }
+      document.getElementById("mem-mod-actions").innerHTML = btns;
     } else {
       document.getElementById("mem-mod-actions").innerHTML = `<span style="font-size:12px; color:var(--text-muted);">No punishment actions available for this member.</span>`;
     }
 
     document.getElementById("member-modal").classList.remove("hidden");
+  }
+
+  function devQuickMuteGlobal(targetUid) {
+    const target = state.users[targetUid];
+    if (!target) return;
+    const isMuted = target.mutedUntil && target.mutedUntil > Date.now();
+    dbSet(`users/${targetUid}/mutedUntil`, isMuted ? 0 : Date.now() + 15 * 60000);
+    appendLog(currentUserId, `Dev ${isMuted ? 'unmuted' : 'muted'} @${target.username} for 15m`);
+    closeModal("member-modal");
+  }
+
+  function devQuickKickGlobal(targetUid) {
+    const target = state.users[targetUid];
+    if (!target) return;
+    dbSet(`users/${targetUid}/forceLogoutAt`, Date.now());
+    dbSet(`users/${targetUid}/lastSeen`, 0);
+    appendLog(currentUserId, `Dev kicked @${target.username} from session`);
+    closeModal("member-modal");
   }
 
   function quickMakeModerator(targetUid) {
@@ -1836,7 +1912,9 @@ Thank you for reading the rules!!!`;
   }
 
   function serverKickUser(targetUid) {
-    if (activeServerId === "srv_netnine") return alert("Use global kick in Dev Console for NetNine Home.");
+    if (activeServerId === "srv_netnine") {
+      return devQuickKickGlobal(targetUid);
+    }
     dbSet(`servers/${activeServerId}/members/${targetUid}`, null);
     appendLog(currentUserId, `Kicked ${targetUid} from ${activeServerId}`);
     closeModal("member-modal");
@@ -1960,6 +2038,115 @@ Thank you for reading the rules!!!`;
     }
   }
 
+  async function handleAiCommand(user, srv, ch, promptText) {
+    if (state.system.aiEnabled === false) {
+      return alert("Gemini AI (/ai) is currently disabled by the administrator.");
+    }
+    if (user.aiBlocked) {
+      return alert("Your access to Gemini AI (/ai) has been blocked by the administrator.");
+    }
+
+    const maxChars = Number(state.system.aiMaxChars) || 180;
+    if (!promptText) {
+      return alert(`Usage: /ai <your prompt> (Max ${maxChars} characters)`);
+    }
+    if (promptText.length > maxChars) {
+      return alert(`Token conservation limit: AI prompts are capped at ${maxChars} characters (yours is ${promptText.length}).`);
+    }
+    if (hasRepeatedWordSpam(promptText)) {
+      return alert("Spam protection: Do not repeat the same word more than 2 times in a row.");
+    }
+
+    const bypassLimits = Boolean(user.isDev || user.protected);
+    const maxPrompts = Math.max(1, Number(user.aiCustomMaxPrompts) || Number(state.system.aiMaxPrompts) || 1);
+    const windowMins = Math.max(1, Number(user.aiCustomWindowMinutes) || Number(state.system.aiWindowMinutes) || 30);
+    const windowMs = windowMins * 60000;
+    const now = Date.now();
+
+    const existingTs = Array.isArray(user.aiPromptTimestamps) ? user.aiPromptTimestamps : [];
+    const recentTs = existingTs.filter(t => (now - t) < windowMs);
+
+    if (!bypassLimits && recentTs.length >= maxPrompts) {
+      const oldestInWindow = Math.min(...recentTs);
+      const minsLeft = Math.max(1, Math.ceil((oldestInWindow + windowMs - now) / 60000));
+      return alert(`AI Prompt Limit Reached: You can send ${maxPrompts} prompt(s) every ${windowMins} minute(s). Try again in ~${minsLeft} min.`);
+    }
+
+    const filteredPrompt = filterMessageServerSide(promptText);
+    const userMsgId = "m_" + now + "_" + Math.random().toString(36).slice(2, 6);
+
+    dbSet(`messages/${activeServerId}/${activeChannelId}/${userMsgId}`, {
+      id: userMsgId,
+      uid: user.uid,
+      authorDisplay: user.displayName,
+      authorUser: user.username,
+      isDevBadge: Boolean(user.isDev) && user.showDev !== false,
+      protected: Boolean(user.protected) && user.showShield !== false,
+      trusted: Boolean(user.trusted) && user.showTrusted !== false,
+      chatAnywhere: Boolean(user.chatAnywhereGranted && user.chatAnywhere),
+      isAdmin: false,
+      text: `/ai ${filteredPrompt}`,
+      ts: now
+    });
+
+    if (!bypassLimits) {
+      dbSet(`users/${user.uid}/aiPromptTimestamps`, [...recentTs, now]).catch(() => {});
+    }
+    appendLog(user.uid, `[AI Prompt in ${srv.name} #${ch.name || activeChannelId}] "${filteredPrompt.slice(0, 60)}"`);
+
+    const endpoint = (state.system.aiEndpointUrl || "").trim();
+    const aiMsgId = "ai_" + (now + 1) + "_" + Math.random().toString(36).slice(2, 6);
+
+    if (!endpoint) {
+      dbSet(`messages/${activeServerId}/${activeChannelId}/${aiMsgId}`, {
+        id: aiMsgId,
+        uid: "GEMINI_AI",
+        authorDisplay: "Gemini AI",
+        authorUser: "gemini",
+        isAiReply: true,
+        text: `@${user.username} Gemini AI backend endpoint is not configured yet in Dev Console → Gemini AI & Limits.`,
+        ts: Date.now()
+      });
+      return;
+    }
+
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: filteredPrompt,
+          maxOutputTokens: Number(state.system.aiMaxTokens) || 120,
+          uid: user.uid,
+          username: user.username
+        })
+      });
+      const data = await res.json();
+      const rawReply = String(data.reply || data.text || "No response returned.").trim();
+      const safeReply = filterMessageServerSide(rawReply).slice(0, 1200);
+
+      dbSet(`messages/${activeServerId}/${activeChannelId}/${aiMsgId}`, {
+        id: aiMsgId,
+        uid: "GEMINI_AI",
+        authorDisplay: "Gemini AI",
+        authorUser: "gemini",
+        isAiReply: true,
+        text: `@${user.username} ${safeReply}`,
+        ts: Date.now()
+      });
+    } catch (err) {
+      dbSet(`messages/${activeServerId}/${activeChannelId}/${aiMsgId}`, {
+        id: aiMsgId,
+        uid: "GEMINI_AI",
+        authorDisplay: "Gemini AI",
+        authorUser: "gemini",
+        isAiReply: true,
+        text: `@${user.username} Gemini AI request failed (${err.message}).`,
+        ts: Date.now()
+      });
+    }
+  }
+
   function sendMessage(e) {
     e.preventDefault();
     if (!currentUserId) return;
@@ -1976,6 +2163,15 @@ Thank you for reading the rules!!!`;
     const rawText = input.value.trim();
     if (!rawText) return;
 
+    if (/^\/ai(?:\s+|$)/i.test(rawText)) {
+      const promptPart = rawText.replace(/^\/ai\s*/i, "").trim();
+      input.value = "";
+      dbSet(`typing/${activeServerId}/${activeChannelId}/${currentUserId}`, null).catch(() => {});
+      document.getElementById("mention-popup").classList.add("hidden");
+      handleAiCommand(user, srv, ch, promptPart);
+      return;
+    }
+
     if (hasRepeatedWordSpam(rawText)) {
       alert("Spam protection: Do not repeat the same word more than 2 times in a row.");
       return;
@@ -1983,17 +2179,20 @@ Thank you for reading the rules!!!`;
 
     const filteredText = filterMessageServerSide(rawText);
     const msgId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+    const showDevBadge = Boolean(user.isDev) && (user.showDev !== false);
     const showShieldBadge = Boolean(user.protected) && (user.showShield !== false);
     const showTrustedBadge = Boolean(user.trusted) && (user.showTrusted !== false);
+    const showAnywhereBadge = Boolean(user.chatAnywhereGranted && user.chatAnywhere);
 
     dbSet(`messages/${activeServerId}/${activeChannelId}/${msgId}`, {
       id: msgId,
       uid: user.uid,
       authorDisplay: user.displayName,
       authorUser: user.username,
+      isDevBadge: showDevBadge,
       protected: showShieldBadge,
       trusted: showTrustedBadge,
-      chatAnywhere: Boolean(user.chatAnywhere),
+      chatAnywhere: showAnywhereBadge,
       isAdmin: false,
       text: filteredText,
       ts: Date.now()
@@ -2022,6 +2221,20 @@ Thank you for reading the rules!!!`;
     dbSet(`messages/${activeServerId}/${activeChannelId}/${msgId}/text`, filtered);
   }
 
+  function deleteChatMessage(msgId) {
+    const user = state.users[currentUserId];
+    const srv = state.servers[activeServerId];
+    if (!user || !srv) return;
+    const perms = getMemberPerms(srv, user);
+    const chMsgs = (state.messages[activeServerId] && state.messages[activeServerId][activeChannelId]) || {};
+    const msg = chMsgs[msgId];
+    if (!msg) return;
+    if (!perms.canDeleteOthers && msg.uid !== user.uid) return;
+
+    dbSet(`messages/${activeServerId}/${activeChannelId}/${msgId}`, null);
+    appendLog(user.uid, `Deleted message by @${msg.authorUser || msg.uid} in ${srv.name}`);
+  }
+
   function openProfileModal() {
     const user = state.users[currentUserId];
     if (!user) return;
@@ -2030,6 +2243,14 @@ Thank you for reading the rules!!!`;
     document.getElementById("profile-alert").classList.add("hidden");
     document.getElementById("prof-ping-check").checked = prefs.pingSound;
     document.getElementById("prof-titlecount-check").checked = prefs.titleCounter;
+
+    const devBox = document.getElementById("dev-toggle-box");
+    if (user.isDev) {
+      devBox.classList.remove("hidden");
+      document.getElementById("prof-dev-check").checked = user.showDev !== false;
+    } else {
+      devBox.classList.add("hidden");
+    }
 
     const shieldBox = document.getElementById("shield-toggle-box");
     if (user.protected) {
@@ -2040,14 +2261,18 @@ Thank you for reading the rules!!!`;
     }
 
     const trustedBox = document.getElementById("trusted-toggle-box");
-    const anywhereBox = document.getElementById("chat-anywhere-toggle-box");
     if (user.trusted) {
       trustedBox.classList.remove("hidden");
       document.getElementById("prof-trusted-check").checked = user.showTrusted !== false;
+    } else {
+      trustedBox.classList.add("hidden");
+    }
+
+    const anywhereBox = document.getElementById("chat-anywhere-toggle-box");
+    if (user.chatAnywhereGranted) {
       anywhereBox.classList.remove("hidden");
       document.getElementById("prof-anywhere-check").checked = Boolean(user.chatAnywhere);
     } else {
-      trustedBox.classList.add("hidden");
       anywhereBox.classList.add("hidden");
     }
 
@@ -2221,7 +2446,7 @@ Thank you for reading the rules!!!`;
       bannerEl.classList.add("hidden");
     }
 
-    const dockIcons = `${user.protected && user.showShield !== false ? '🛡️' : ''}${user.trusted && user.showTrusted !== false ? '⭐' : ''}${user.chatAnywhere ? '🌐' : ''}`;
+    const dockIcons = `${user.isDev && user.showDev !== false ? '💻' : ''}${user.protected && user.showShield !== false ? '🛡️' : ''}${user.trusted && user.showTrusted !== false ? '⭐' : ''}${user.chatAnywhereGranted && user.chatAnywhere ? '🌐' : ''}`;
     document.getElementById("dock-avatar").style.background = getAvatarColor(user.username);
     document.getElementById("dock-initials").textContent = user.displayName.slice(0, 2).toUpperCase();
     document.getElementById("dock-status-dot").className = `status-dot ${isTabAway ? 'dot-away' : 'dot-online'}`;
@@ -2321,10 +2546,11 @@ Thank you for reading the rules!!!`;
     } else {
       muteBanner.classList.add("hidden");
       chatForm.classList.remove("hidden");
-      document.getElementById("msg-input").placeholder = `Message #${activeCh.name}`;
+      const aiHint = state.system.aiEnabled !== false && !user.aiBlocked ? " (or /ai prompt)" : "";
+      document.getElementById("msg-input").placeholder = `Message #${activeCh.name}${aiHint}`;
     }
 
-    renderMessages(srv, user);
+    renderMessages(srv, user, perms);
     renderMembers(srv, perms);
   }
 
@@ -2332,7 +2558,7 @@ Thank you for reading the rules!!!`;
     return escapedText.replace(/(@[a-z0-9_.-]+)/gi, `<span class="mention-tag">$1</span>`);
   }
 
-  function renderMessages(srv, me) {
+  function renderMessages(srv, me, perms) {
     const listEl = document.getElementById("messages-list");
     const container = document.getElementById("messages-container");
     const wasAtBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
@@ -2350,9 +2576,10 @@ Thank you for reading the rules!!!`;
       if (liveUser && (liveUser.deletedByAdmin || (liveUser.pendingDeletionUntil && liveUser.pendingDeletionUntil > Date.now()))) return;
 
       const displayName = liveUser ? liveUser.displayName : m.authorDisplay;
+      const showDev = liveUser ? (Boolean(liveUser.isDev) && liveUser.showDev !== false) : Boolean(m.isDevBadge);
       const showShield = liveUser ? (Boolean(liveUser.protected) && liveUser.showShield !== false) : Boolean(m.protected);
       const showTrusted = liveUser ? (Boolean(liveUser.trusted) && liveUser.showTrusted !== false) : Boolean(m.trusted);
-      const showAnywhere = liveUser ? Boolean(liveUser.chatAnywhere) : Boolean(m.chatAnywhere);
+      const showAnywhere = liveUser ? Boolean(liveUser.chatAnywhereGranted && liveUser.chatAnywhere) : Boolean(m.chatAnywhere);
       const isGroupStart = m.uid !== lastUid || (m.ts - lastTs > 300000);
       const timeStr = new Date(m.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       const isMentioned = m.uid !== me.uid && myMentionRegex.test(m.text || "");
@@ -2364,29 +2591,36 @@ Thank you for reading the rules!!!`;
         if (r) rankBadge = `<span class="badge-role" style="background:${r.color}33; color:${r.color};">${escapeHTML(r.name)}</span>`;
       }
 
-      const canEdit = Boolean(me.trusted) && m.uid === me.uid;
-      const actionHtml = canEdit ? `
-        <div class="msg-actions">
-          <button class="msg-act-btn" onclick="editTrustedMessage('${m.id}')">Edit</button>
-        </div>` : "";
+      const canEdit = Boolean(me.trusted) && m.uid === me.uid && !m.isAiReply;
+      const targetProtected = liveUser ? Boolean(liveUser.devBlock || liveUser.protected) : Boolean(m.isAdmin);
+      const canDelete = (perms.canDeleteOthers && !targetProtected) || m.uid === me.uid;
+
+      let actionBtns = "";
+      if (canEdit) actionBtns += `<button class="msg-act-btn" onclick="editTrustedMessage('${m.id}')">Edit</button>`;
+      if (canDelete) actionBtns += `<button class="msg-act-btn del-btn" onclick="deleteChatMessage('${m.id}')">Delete</button>`;
+      const actionHtml = actionBtns ? `<div class="msg-actions">${actionBtns}</div>` : "";
 
       const formattedBody = formatMentionsHTML(escapeHTML(m.text));
 
       if (isGroupStart) {
         const adminBadge = m.isAdmin ? `<span class="badge-dev">ADMIN</span>` : "";
-        const shieldBadge = !m.isAdmin && showShield ? `<span class="badge-shielded">🛡️ SHIELDED</span>` : "";
-        const trustedBadge = !m.isAdmin && showTrusted ? `<span class="badge-trusted">⭐ TRUSTED</span>` : "";
-        const anywhereBadge = !m.isAdmin && showAnywhere ? `<span class="badge-anywhere">🌐 CHAT ANYWHERE</span>` : "";
+        const aiBadge = m.isAiReply ? `<span class="badge-ai">✨ GEMINI AI</span>` : "";
+        const devBadge = !m.isAdmin && !m.isAiReply && showDev ? `<span class="badge-dev">💻 DEV</span>` : "";
+        const shieldBadge = !m.isAdmin && !m.isAiReply && showShield ? `<span class="badge-shielded">🛡️ SHIELDED</span>` : "";
+        const trustedBadge = !m.isAdmin && !m.isAiReply && showTrusted ? `<span class="badge-trusted">⭐ TRUSTED</span>` : "";
+        const anywhereBadge = !m.isAdmin && !m.isAiReply && showAnywhere ? `<span class="badge-anywhere">🌐 CHAT ANYWHERE</span>` : "";
 
         html += `
-          <div class="msg-row msg-group-start ${isMentioned ? 'msg-mentioned' : ''}">
+          <div class="msg-row msg-group-start ${isMentioned ? 'msg-mentioned' : ''} ${m.isAiReply ? 'msg-ai-reply' : ''}">
             ${actionHtml}
-            <div class="msg-avatar" style="background:${m.isAdmin ? '#5865f2' : getAvatarColor(m.authorUser)}">
-              ${escapeHTML(displayName.slice(0, 2).toUpperCase())}
+            <div class="msg-avatar" style="background:${m.isAdmin ? '#5865f2' : (m.isAiReply ? '#00a8fc' : getAvatarColor(m.authorUser))}">
+              ${m.isAiReply ? '✨' : escapeHTML(displayName.slice(0, 2).toUpperCase())}
             </div>
             <div class="msg-header">
-              <span class="msg-author" style="${m.isAdmin ? 'color:#949cf7;' : ''}">${escapeHTML(displayName)}</span>
+              <span class="msg-author" style="${m.isAdmin ? 'color:#949cf7;' : (m.isAiReply ? 'color:#7ce8ff;' : '')}">${escapeHTML(displayName)}</span>
               ${adminBadge}
+              ${aiBadge}
+              ${devBadge}
               ${shieldBadge}
               ${trustedBadge}
               ${anywhereBadge}
@@ -2397,7 +2631,7 @@ Thank you for reading the rules!!!`;
           </div>`;
       } else {
         html += `
-          <div class="msg-row ${isMentioned ? 'msg-mentioned' : ''}">
+          <div class="msg-row ${isMentioned ? 'msg-mentioned' : ''} ${m.isAiReply ? 'msg-ai-reply' : ''}">
             ${actionHtml}
             <div class="msg-text">${formattedBody}</div>
           </div>`;
@@ -2427,10 +2661,11 @@ Thank you for reading the rules!!!`;
 
     const renderRow = (u) => {
       const pres = getPresence(u);
+      const showDev = u.isDev && u.showDev !== false;
       const showShield = u.protected && u.showShield !== false;
       const showTrusted = u.trusted && u.showTrusted !== false;
-      const icons = `${showShield ? '🛡️' : ''}${showTrusted ? '⭐' : ''}${u.chatAnywhere ? '🌐' : ''}`;
-      const clickAttr = (myPerms.mod || myPerms.manage) ? `onclick="openMemberModal('${u.uid}')"` : "";
+      const icons = `${showDev ? '💻' : ''}${showShield ? '🛡️' : ''}${showTrusted ? '⭐' : ''}${u.chatAnywhereGranted && u.chatAnywhere ? '🌐' : ''}`;
+      const clickAttr = (myPerms.canKickMute || myPerms.manage) ? `onclick="openMemberModal('${u.uid}')"` : "";
       const dotClass = pres === "online" ? "dot-online" : (pres === "away" ? "dot-away" : "dot-offline");
       return `
         <div class="member-item ${pres === 'offline' ? 'offline' : ''}" ${clickAttr}>

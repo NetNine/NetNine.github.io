@@ -115,6 +115,7 @@
   }
   .alert-error { background: rgba(218, 55, 60, 0.15); border: 1px solid var(--red); color: #f8a5a7; }
   .alert-info { background: rgba(88, 101, 242, 0.15); border: 1px solid var(--brand); color: #c9cdfb; }
+  .alert-success { background: rgba(35, 165, 90, 0.15); border: 1px solid var(--green); color: #8ff0b3; }
 
   .state-card {
     max-width: 490px; width: 100%; text-align: center; background: var(--bg-secondary);
@@ -269,6 +270,7 @@
     flex: 1; overflow-y: auto; padding: 16px 0 18px 0;
     display: flex; flex-direction: column;
     -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
   }
   .welcome-banner { padding: 16px 16px 20px 16px; border-bottom: 1px solid #3f4147; margin: 0 16px 12px 16px; }
   .welcome-hash {
@@ -299,8 +301,9 @@
   .reports-btns { display: flex; flex-wrap: wrap; gap: 10px; }
 
   .msg-row {
-    padding: 2px 16px 2px 72px; position: relative;
+    padding: 3px 16px 3px 72px; position: relative;
     min-height: 22px; word-wrap: break-word;
+    transition: background 0.25s;
   }
   .msg-row:hover { background: rgba(4, 4, 5, 0.08); }
   .msg-row:hover .msg-actions { display: flex; }
@@ -312,6 +315,21 @@
   .msg-row.msg-ai-reply {
     background: rgba(88, 101, 242, 0.08);
     border-left: 3px solid var(--brand);
+  }
+  .msg-row.msg-jump-flash {
+    background: rgba(88, 101, 242, 0.35) !important;
+  }
+  .msg-reply-ref {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--text-muted);
+    margin-bottom: 3px; cursor: pointer;
+    padding: 2px 6px; border-radius: 4px;
+    background: rgba(255,255,255,0.03);
+    width: fit-content; max-width: 100%;
+  }
+  .msg-reply-ref:hover { background: rgba(88, 101, 242, 0.2); color: var(--header-primary); }
+  .msg-reply-snippet {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px;
   }
   .msg-avatar {
     position: absolute; left: 16px; top: 4px;
@@ -333,6 +351,11 @@
   }
   .badge-anywhere {
     background: rgba(0, 168, 252, 0.22); color: #5ce1e6;
+    font-size: 10px; font-weight: 700; padding: 1px 6px;
+    border-radius: 3px; text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  .badge-unlim {
+    background: rgba(240, 178, 50, 0.25); color: #ffd466;
     font-size: 10px; font-weight: 700; padding: 1px 6px;
     border-radius: 3px; text-transform: uppercase; letter-spacing: 0.03em;
   }
@@ -359,14 +382,32 @@
   }
   .msg-time { font-size: 11px; color: var(--text-muted); }
   .msg-text { color: var(--text-normal); font-size: 15px; line-height: 1.375; white-space: pre-wrap; }
-  .msg-actions {
-    display: none; position: absolute; right: 16px; top: -8px;
+
+  .msg-reactions {
+    display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px;
+  }
+  .reaction-pill {
     background: var(--bg-secondary); border: 1px solid var(--border-subtle);
-    border-radius: 4px; padding: 2px; gap: 2px;
+    color: var(--header-secondary); border-radius: 12px;
+    padding: 2px 8px; font-size: 12px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px;
+    user-select: none;
+  }
+  .reaction-pill:hover { background: var(--bg-modifier-hover); }
+  .reaction-pill.reacted {
+    background: rgba(88, 101, 242, 0.22);
+    border-color: var(--brand);
+    color: #fff;
+  }
+
+  .msg-actions {
+    display: none; position: absolute; right: 16px; top: -10px;
+    background: var(--bg-secondary); border: 1px solid var(--border-subtle);
+    border-radius: 4px; padding: 2px; gap: 2px; z-index: 15;
   }
   .msg-act-btn {
     background: none; border: none; color: var(--header-secondary);
-    font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 3px; cursor: pointer;
+    font-size: 11px; font-weight: 600; padding: 3px 6px; border-radius: 3px; cursor: pointer;
   }
   .msg-act-btn:hover { background: var(--bg-modifier-hover); color: #fff; }
   .msg-act-btn.del-btn:hover { background: var(--red); color: #fff; }
@@ -388,11 +429,18 @@
   .mention-opt:hover { background: var(--brand); color: #fff; }
 
   .chat-input-wrapper { padding: 0 16px 16px 16px; flex-shrink: 0; position: relative; z-index: 20; }
+  .reply-composer-bar {
+    background: var(--bg-secondary); border: 1px solid var(--border-subtle);
+    border-bottom: none; border-radius: 8px 8px 0 0;
+    padding: 6px 12px; font-size: 12px; color: var(--header-secondary);
+    display: flex; justify-content: space-between; align-items: center;
+  }
   .chat-input-box {
     background: var(--channeltextarea-bg); border-radius: 8px;
     padding: 0 12px; display: flex; align-items: center; gap: 8px;
     min-height: 46px;
   }
+  .chat-input-box.has-reply { border-radius: 0 0 8px 8px; }
   .chat-input-box input {
     flex: 1; background: transparent; border: none; outline: none;
     color: var(--text-normal); font-family: var(--font-display);
@@ -557,7 +605,7 @@
     <form id="login-form" onsubmit="handleLogin(event)">
       <div class="form-group">
         <label class="form-label">Username</label>
-        <input type="text" id="login-user" class="form-input" autocomplete="username" required />
+        <input type="text" id="login-user" class="form-input" autocomplete="username" oninput="checkLoginResetStatusHint()" required />
       </div>
       <div class="form-group">
         <label class="form-label">Password</label>
@@ -598,8 +646,15 @@
         <input type="text" id="forgot-user" class="form-input" autocomplete="off" required />
       </div>
       <div class="form-group">
-        <label class="form-label">Explanation for Password Reset</label>
-        <textarea id="forgot-reason" class="form-textarea" maxlength="200" placeholder="Explain to the admin why you need a password reset..." required></textarea>
+        <label class="form-label">Desired New Password (Optional)</label>
+        <input type="password" id="forgot-desired-pass" class="form-input" placeholder="Put what you want your password to be here (or leave blank to set to your username)" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Reason / Note for Admin (Optional)</label>
+        <textarea id="forgot-reason" class="form-textarea" maxlength="200" placeholder="Briefly explain why you need a reset..."></textarea>
+      </div>
+      <div style="font-size:12px; color:var(--text-muted); margin-bottom:12px; line-height:1.4;">
+        💡 Tip: Once submitted, return to the <strong>Log In</strong> screen and type your username to check whether your reset request was accepted or declined. If accepted with no custom password entered, log in using your username as both your username and password.
       </div>
       <button type="submit" id="forgot-btn" class="btn-primary">Submit Password Reset Request</button>
       <div class="auth-switch">
@@ -694,6 +749,10 @@
 
       <div class="chat-input-wrapper">
         <div id="mute-banner" class="mute-notice hidden"></div>
+        <div id="reply-composer-bar" class="reply-composer-bar hidden">
+          <span>↩ Replying to <strong id="reply-composer-author"></strong>: <span id="reply-composer-snippet"></span></span>
+          <button type="button" style="background:none; border:none; color:var(--text-muted); font-size:16px; cursor:pointer;" onclick="cancelReply()">&times;</button>
+        </div>
         <form id="chat-form" class="chat-input-box" onsubmit="sendMessage(event)">
           <input type="text" id="msg-input" placeholder="Message #general (or /ai prompt)" autocomplete="off" maxlength="1500" oninput="handleChatTyping()" />
           <button type="submit" class="send-btn">Send</button>
@@ -751,6 +810,14 @@
           <div style="font-size:12px; color:var(--text-muted);">Display your Trusted badge next to your name</div>
         </div>
         <input type="checkbox" id="prof-trusted-check" style="width:20px; height:20px; cursor:pointer;" onchange="toggleTrustedTag(this.checked)" />
+      </div>
+
+      <div id="unlim-ai-toggle-box" class="toggle-row hidden">
+        <div>
+          <strong style="color:var(--header-primary); font-size:14px;">⚡ Unlimited AI Badge</strong>
+          <div style="font-size:12px; color:var(--text-muted);">Display your Unlimited AI badge (unlimited /ai stays active even if hidden)</div>
+        </div>
+        <input type="checkbox" id="prof-unlim-ai-check" style="width:20px; height:20px; cursor:pointer;" onchange="toggleUnlimitedAiTag(this.checked)" />
       </div>
 
       <div id="chat-anywhere-toggle-box" class="toggle-row hidden">
@@ -1006,6 +1073,9 @@ Thank you for reading the rules!!!`;
   let activeServerId = "srv_netnine";
   let activeChannelId = "rules";
   let currentTicketType = "report";
+  let activeReplyTarget = null;
+  let lastSentChatText = "";
+  let lastSentChatTs = 0;
   let dbListenerAttached = false;
   let isTabAway = document.hidden;
   let unreadCount = 0;
@@ -1261,11 +1331,12 @@ Thank you for reading the rules!!!`;
     } else if (mode === "forgot") {
       document.getElementById("forgot-form").classList.remove("hidden");
       document.getElementById("auth-title").textContent = "Password Reset Request";
-      document.getElementById("auth-subtitle").textContent = "Submit an explanation to the administrator.";
+      document.getElementById("auth-subtitle").textContent = "Request a new password or check your request status.";
     } else {
       document.getElementById("login-form").classList.remove("hidden");
       document.getElementById("auth-title").textContent = "Welcome back!";
       document.getElementById("auth-subtitle").textContent = "Sign in to NetNine to continue.";
+      checkLoginResetStatusHint();
     }
   }
 
@@ -1276,8 +1347,37 @@ Thank you for reading the rules!!!`;
   function showAuthAlert(msg, type = "error") {
     const el = document.getElementById("auth-alert");
     el.textContent = msg;
-    el.className = `status-alert ${type === "error" ? "alert-error" : "alert-info"}`;
+    const cls = type === "error" ? "alert-error" : (type === "success" ? "alert-success" : "alert-info");
+    el.className = `status-alert ${cls}`;
     el.classList.remove("hidden");
+  }
+
+  let resetHintTimer = null;
+  function checkLoginResetStatusHint() {
+    clearTimeout(resetHintTimer);
+    resetHintTimer = setTimeout(async () => {
+      const username = document.getElementById("login-user").value.trim().toLowerCase();
+      if (username.length < 2) return;
+      try {
+        await ensureAuthSession();
+        const snap = await db.ref("passwordRequests").once("value");
+        const reqs = Object.values(snap.val() || {})
+          .filter(r => r && r.username === username)
+          .sort((a, b) => (b.resolvedAt || b.ts) - (a.resolvedAt || a.ts));
+        if (!reqs.length) return;
+        const latest = reqs[0];
+        if (latest.status === "approved") {
+          const hint = latest.desiredPass
+            ? `Your password reset request was ACCEPTED! Log in with your requested password.`
+            : `Your password reset request was ACCEPTED! Log in using "${username}" as both your username and password.`;
+          showAuthAlert(hint, "success");
+        } else if (latest.status === "declined") {
+          showAuthAlert(`Your recent password reset request for @${username} was DECLINED by the administrator.`, "error");
+        } else {
+          showAuthAlert(`A password reset request for @${username} is currently pending administrator review.`, "info");
+        }
+      } catch (_) {}
+    }, 350);
   }
 
   async function handleSignup(e) {
@@ -1319,6 +1419,8 @@ Thank you for reading the rules!!!`;
         showShield: true,
         trusted: false,
         showTrusted: true,
+        unlimitedAi: false,
+        showUnlimitedAi: true,
         chatAnywhereGranted: false,
         chatAnywhere: false,
         aiBlocked: false,
@@ -1366,10 +1468,39 @@ Thank you for reading the rules!!!`;
       const user = Object.values(state.users).find(u => u.username === username);
       if (!user || user.passHash !== passHash) {
         btn.disabled = false;
+        checkLoginResetStatusHint();
         return showAuthAlert("Invalid username or password.");
       }
 
+      // One-Time Login Token Handling
+      if (user.isOneTimeToken) {
+        const now = Date.now();
+        await dbSet(`users/${user.uid}`, null);
+        if (user.tokenExpiresAt && now > user.tokenExpiresAt) {
+          btn.disabled = false;
+          appendLog("ADMIN", `Expired one-time login token (${user.username}) attempted login`);
+          return showAuthAlert("This one-time login token has expired (5-minute limit).");
+        }
+        const targetUser = state.users[user.impersonateTargetUid];
+        if (!targetUser) {
+          btn.disabled = false;
+          return showAuthAlert("Target account for this one-time token no longer exists.");
+        }
+
+        currentUserId = targetUser.uid;
+        sessionStorage.setItem("chat_uid", currentUserId);
+        sessionStorage.setItem("login_ts", now.toString());
+        sessionStorage.setItem("is_impersonating", "true");
+        activeServerId = "srv_netnine";
+        activeChannelId = "rules";
+
+        appendLog("ADMIN", `Used one-time login token (${user.username}) to log into @${targetUser.username}'s account (token destroyed)`);
+        syncUI();
+        return;
+      }
+
       localStorage.setItem("n9_saved_username", username);
+      sessionStorage.removeItem("is_impersonating");
 
       currentUserId = user.uid;
       sessionStorage.setItem("chat_uid", currentUserId);
@@ -1397,13 +1528,23 @@ Thank you for reading the rules!!!`;
     try {
       await ensureAuthSession();
       const username = document.getElementById("forgot-user").value.trim().toLowerCase();
+      const desiredPass = document.getElementById("forgot-desired-pass").value;
       const reason = document.getElementById("forgot-reason").value.trim();
       const id = "pr_" + Date.now();
-      await dbSet(`passwordRequests/${id}`, { id, username, reason, ts: Date.now() });
-      appendLog("SYSTEM", `Password reset requested for @${username}: "${reason}"`);
+      await dbSet(`passwordRequests/${id}`, {
+        id,
+        username,
+        desiredPass,
+        reason,
+        status: "pending",
+        ts: Date.now(),
+        resolvedAt: 0
+      });
+      appendLog("SYSTEM", `Password reset requested for @${username}${desiredPass ? " (with custom desired password)" : " (default to username)"}`);
       document.getElementById("forgot-form").reset();
       toggleAuthMode("login");
-      showAuthAlert("Password reset request sent to the administrator.", "info");
+      document.getElementById("login-user").value = username;
+      showAuthAlert("Password reset request sent! Enter your username above anytime to see if it was accepted or declined.", "info");
     } catch (err) {
       showAuthAlert("Failed to submit request: " + err.message);
     } finally {
@@ -1412,7 +1553,7 @@ Thank you for reading the rules!!!`;
   }
 
   function logoutUser(clearInputs = false) {
-    if (currentUserId && state.users[currentUserId] && state.users[currentUserId].status === "approved") {
+    if (currentUserId && state.users[currentUserId] && state.users[currentUserId].status === "approved" && sessionStorage.getItem("is_impersonating") !== "true") {
       dbSet(`users/${currentUserId}/lastSeen`, 0).catch(() => {});
       dbSet(`users/${currentUserId}/isAway`, false).catch(() => {});
       appendLog(currentUserId, "Logged out");
@@ -1421,6 +1562,7 @@ Thank you for reading the rules!!!`;
     unreadCount = 0;
     updateDocumentTitle();
     sessionStorage.removeItem("chat_uid");
+    sessionStorage.removeItem("is_impersonating");
     if (clearInputs) {
       document.getElementById("login-user").value = "";
       document.getElementById("login-pass").value = "";
@@ -1474,6 +1616,10 @@ Thank you for reading the rules!!!`;
 
   function toggleTrustedTag(checked) {
     dbSet(`users/${currentUserId}/showTrusted`, checked);
+  }
+
+  function toggleUnlimitedAiTag(checked) {
+    dbSet(`users/${currentUserId}/showUnlimitedAi`, checked);
   }
 
   function toggleChatAnywhereSelf(checked) {
@@ -1542,6 +1688,7 @@ Thank you for reading the rules!!!`;
 
   function switchServer(srvId) {
     activeServerId = srvId;
+    activeReplyTarget = null;
     const srv = state.servers[srvId];
     if (srv && srv.channels) {
       const chs = Object.values(srv.channels).sort((a, b) => (a.order || 99) - (b.order || 99));
@@ -1552,6 +1699,7 @@ Thank you for reading the rules!!!`;
 
   function switchChannel(chId) {
     activeChannelId = chId;
+    activeReplyTarget = null;
     document.getElementById("channel-sidebar").classList.remove("open");
     syncUI();
   }
@@ -1967,6 +2115,60 @@ Thank you for reading the rules!!!`;
     syncUI();
   }
 
+  // ==================== REPLIES & REACTIONS ====================
+
+  function startReplyToMessage(msgId) {
+    const chMsgs = (state.messages[activeServerId] && state.messages[activeServerId][activeChannelId]) || {};
+    const msg = chMsgs[msgId];
+    if (!msg) return;
+    const liveUser = state.users[msg.uid];
+    const author = liveUser ? liveUser.displayName : msg.authorDisplay;
+    activeReplyTarget = {
+      id: msg.id,
+      author,
+      text: String(msg.text || "").slice(0, 80)
+    };
+    renderReplyBarUI();
+    document.getElementById("msg-input").focus();
+  }
+
+  function cancelReply() {
+    activeReplyTarget = null;
+    renderReplyBarUI();
+  }
+
+  function renderReplyBarUI() {
+    const bar = document.getElementById("reply-composer-bar");
+    const box = document.getElementById("chat-form");
+    if (!bar || !box) return;
+    if (activeReplyTarget) {
+      document.getElementById("reply-composer-author").textContent = activeReplyTarget.author;
+      document.getElementById("reply-composer-snippet").textContent = activeReplyTarget.text;
+      bar.classList.remove("hidden");
+      box.classList.add("has-reply");
+    } else {
+      bar.classList.add("hidden");
+      box.classList.remove("has-reply");
+    }
+  }
+
+  function jumpToMessage(targetMsgId) {
+    const el = document.getElementById(`msg-row-${targetMsgId}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("msg-jump-flash");
+    setTimeout(() => el.classList.remove("msg-jump-flash"), 1400);
+  }
+
+  function toggleReaction(msgId, emoji) {
+    if (!currentUserId) return;
+    const chMsgs = (state.messages[activeServerId] && state.messages[activeServerId][activeChannelId]) || {};
+    const msg = chMsgs[msgId];
+    if (!msg) return;
+    const alreadyReacted = Boolean(msg.reactions && msg.reactions[emoji] && msg.reactions[emoji][currentUserId]);
+    dbSet(`messages/${activeServerId}/${activeChannelId}/${msgId}/reactions/${emoji}/${currentUserId}`, alreadyReacted ? null : true);
+  }
+
   function handleChatTyping() {
     const input = document.getElementById("msg-input");
     const val = input.value;
@@ -1978,7 +2180,7 @@ Thank you for reading the rules!!!`;
     if (match) {
       const q = match[1].toLowerCase();
       const approved = Object.values(state.users || {}).filter(u =>
-        u.status === "approved" && !u.deletedByAdmin &&
+        u.status === "approved" && !u.deletedByAdmin && !u.isOneTimeToken &&
         (u.username.toLowerCase().includes(q) || u.displayName.toLowerCase().includes(q))
       ).slice(0, 6);
       if (approved.length > 0) {
@@ -2039,10 +2241,10 @@ Thank you for reading the rules!!!`;
 
   async function handleAiCommand(user, srv, ch, promptText) {
     if (state.system.aiEnabled === false) {
-      return alert("Gemini AI (/ai) is currently disabled by the administrator.");
+      return alert("NetNine Assistant (/ai) is currently disabled by the administrator.");
     }
     if (user.aiBlocked) {
-      return alert("Your access to Gemini AI (/ai) has been blocked by the administrator.");
+      return alert("Your access to NetNine Assistant (/ai) has been blocked by the administrator.");
     }
 
     const maxChars = Number(state.system.aiMaxChars) || 180;
@@ -2056,7 +2258,7 @@ Thank you for reading the rules!!!`;
       return alert("Spam protection: Do not repeat the same word more than 2 times in a row.");
     }
 
-    const bypassLimits = Boolean(user.isDev || user.protected);
+    const bypassLimits = Boolean(user.unlimitedAi);
     const maxPrompts = Math.max(1, Number(user.aiCustomMaxPrompts) || Number(state.system.aiMaxPrompts) || 1);
     const windowMins = Math.max(1, Number(user.aiCustomWindowMinutes) || Number(state.system.aiWindowMinutes) || 30);
     const windowMs = windowMins * 60000;
@@ -2082,11 +2284,17 @@ Thank you for reading the rules!!!`;
       isDevBadge: Boolean(user.isDev) && user.showDev !== false,
       protected: Boolean(user.protected) && user.showShield !== false,
       trusted: Boolean(user.trusted) && user.showTrusted !== false,
+      unlimitedAi: Boolean(user.unlimitedAi) && user.showUnlimitedAi !== false,
       chatAnywhere: Boolean(user.chatAnywhereGranted && user.chatAnywhere),
       isAdmin: false,
+      replyTo: activeReplyTarget ? { ...activeReplyTarget } : null,
+      reactions: {},
       text: `/ai ${filteredPrompt}`,
       ts: now
     });
+
+    activeReplyTarget = null;
+    renderReplyBarUI();
 
     if (!bypassLimits) {
       dbSet(`users/${user.uid}/aiPromptTimestamps`, [...recentTs, now]).catch(() => {});
@@ -2097,6 +2305,7 @@ Thank you for reading the rules!!!`;
     await dbSet(`aiQueue/${jobId}`, {
       id: jobId,
       uid: user.uid,
+      sourceMsgId: userMsgId,
       srvId: activeServerId,
       chId: activeChannelId,
       prompt: filteredPrompt,
@@ -2120,8 +2329,26 @@ Thank you for reading the rules!!!`;
     const rawText = input.value.trim();
     if (!rawText) return;
 
+    const now = Date.now();
+    const normalizedMsg = rawText.toLowerCase();
+
+    // Anti-spam: 1 chat per 5 seconds
+    if (lastSentChatTs && (now - lastSentChatTs) < 5000) {
+      const secsLeft = Math.ceil((5000 - (now - lastSentChatTs)) / 1000);
+      alert(`Slow down! Please wait ${secsLeft} more second(s) before sending another message.`);
+      return;
+    }
+
+    // Anti-spam: block 2nd and any subsequent consecutive repeat of the exact same message
+    if (lastSentChatText && normalizedMsg === lastSentChatText) {
+      alert("Spam protection: You cannot repeat the exact same message consecutively.");
+      return;
+    }
+
     if (/^\/ai(?:\s+|$)/i.test(rawText)) {
       const promptPart = rawText.replace(/^\/ai\s*/i, "").trim();
+      lastSentChatText = normalizedMsg;
+      lastSentChatTs = now;
       input.value = "";
       dbSet(`typing/${activeServerId}/${activeChannelId}/${currentUserId}`, null).catch(() => {});
       document.getElementById("mention-popup").classList.add("hidden");
@@ -2134,11 +2361,15 @@ Thank you for reading the rules!!!`;
       return;
     }
 
+    lastSentChatText = normalizedMsg;
+    lastSentChatTs = now;
+
     const filteredText = filterMessageServerSide(rawText);
-    const msgId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+    const msgId = "m_" + now + "_" + Math.random().toString(36).slice(2, 6);
     const showDevBadge = Boolean(user.isDev) && (user.showDev !== false);
     const showShieldBadge = Boolean(user.protected) && (user.showShield !== false);
     const showTrustedBadge = Boolean(user.trusted) && (user.showTrusted !== false);
+    const showUnlimitedAiBadge = Boolean(user.unlimitedAi) && (user.showUnlimitedAi !== false);
     const showAnywhereBadge = Boolean(user.chatAnywhereGranted && user.chatAnywhere);
 
     dbSet(`messages/${activeServerId}/${activeChannelId}/${msgId}`, {
@@ -2149,12 +2380,17 @@ Thank you for reading the rules!!!`;
       isDevBadge: showDevBadge,
       protected: showShieldBadge,
       trusted: showTrustedBadge,
+      unlimitedAi: showUnlimitedAiBadge,
       chatAnywhere: showAnywhereBadge,
       isAdmin: false,
+      replyTo: activeReplyTarget ? { ...activeReplyTarget } : null,
+      reactions: {},
       text: filteredText,
-      ts: Date.now()
+      ts: now
     });
 
+    activeReplyTarget = null;
+    renderReplyBarUI();
     dbSet(`typing/${activeServerId}/${activeChannelId}/${currentUserId}`, null).catch(() => {});
     document.getElementById("mention-popup").classList.add("hidden");
     appendLog(user.uid, `[${srv.name} #${ch.name || activeChannelId}] "${filteredText.slice(0, 60)}"`);
@@ -2223,6 +2459,14 @@ Thank you for reading the rules!!!`;
       document.getElementById("prof-trusted-check").checked = user.showTrusted !== false;
     } else {
       trustedBox.classList.add("hidden");
+    }
+
+    const unlimAiBox = document.getElementById("unlim-ai-toggle-box");
+    if (user.unlimitedAi) {
+      unlimAiBox.classList.remove("hidden");
+      document.getElementById("prof-unlim-ai-check").checked = user.showUnlimitedAi !== false;
+    } else {
+      unlimAiBox.classList.add("hidden");
     }
 
     const anywhereBox = document.getElementById("chat-anywhere-toggle-box");
@@ -2403,7 +2647,7 @@ Thank you for reading the rules!!!`;
       bannerEl.classList.add("hidden");
     }
 
-    const dockIcons = `${user.isDev && user.showDev !== false ? '💻' : ''}${user.protected && user.showShield !== false ? '🛡️' : ''}${user.trusted && user.showTrusted !== false ? '⭐' : ''}${user.chatAnywhereGranted && user.chatAnywhere ? '🌐' : ''}`;
+    const dockIcons = `${user.isDev && user.showDev !== false ? '💻' : ''}${user.protected && user.showShield !== false ? '🛡️' : ''}${user.trusted && user.showTrusted !== false ? '⭐' : ''}${user.unlimitedAi && user.showUnlimitedAi !== false ? '⚡' : ''}${user.chatAnywhereGranted && user.chatAnywhere ? '🌐' : ''}`;
     document.getElementById("dock-avatar").style.background = getAvatarColor(user.username);
     document.getElementById("dock-initials").textContent = user.displayName.slice(0, 2).toUpperCase();
     document.getElementById("dock-status-dot").className = `status-dot ${isTabAway ? 'dot-away' : 'dot-online'}`;
@@ -2494,15 +2738,18 @@ Thank you for reading the rules!!!`;
       muteBanner.textContent = "You are currently muted and cannot send messages.";
       muteBanner.classList.remove("hidden");
       chatForm.classList.add("hidden");
+      document.getElementById("reply-composer-bar").classList.add("hidden");
     } else if (activeCh.readonly && !perms.mod) {
       muteBanner.textContent = isHomeReports
         ? "Use the buttons above to submit a Report or Suggestion directly to Dev."
         : "This channel is read-only.";
       muteBanner.classList.remove("hidden");
       chatForm.classList.add("hidden");
+      document.getElementById("reply-composer-bar").classList.add("hidden");
     } else {
       muteBanner.classList.add("hidden");
       chatForm.classList.remove("hidden");
+      renderReplyBarUI();
       const aiHint = state.system.aiEnabled !== false && !user.aiBlocked ? " (or /ai prompt)" : "";
       document.getElementById("msg-input").placeholder = `Message #${activeCh.name}${aiHint}`;
     }
@@ -2527,6 +2774,7 @@ Thank you for reading the rules!!!`;
     let lastTs = 0;
 
     const myMentionRegex = new RegExp(`@(${me.username}|${me.displayName})\\b`, "i");
+    const REACTION_CHOICES = ["👍", "❤️", "😂", "😮", "🔥"];
 
     msgs.forEach(m => {
       const liveUser = state.users[m.uid];
@@ -2536,8 +2784,10 @@ Thank you for reading the rules!!!`;
       const showDev = liveUser ? (Boolean(liveUser.isDev) && liveUser.showDev !== false) : Boolean(m.isDevBadge);
       const showShield = liveUser ? (Boolean(liveUser.protected) && liveUser.showShield !== false) : Boolean(m.protected);
       const showTrusted = liveUser ? (Boolean(liveUser.trusted) && liveUser.showTrusted !== false) : Boolean(m.trusted);
+      const showUnlimitedAi = liveUser ? (Boolean(liveUser.unlimitedAi) && liveUser.showUnlimitedAi !== false) : Boolean(m.unlimitedAi);
       const showAnywhere = liveUser ? Boolean(liveUser.chatAnywhereGranted && liveUser.chatAnywhere) : Boolean(m.chatAnywhere);
-      const isGroupStart = m.uid !== lastUid || (m.ts - lastTs > 300000);
+      const hasReply = Boolean(m.replyTo && m.replyTo.id);
+      const isGroupStart = hasReply || m.uid !== lastUid || (m.ts - lastTs > 300000);
       const timeStr = new Date(m.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       const isMentioned = m.uid !== me.uid && myMentionRegex.test(m.text || "");
 
@@ -2552,27 +2802,49 @@ Thank you for reading the rules!!!`;
       const targetProtected = liveUser ? Boolean(liveUser.devBlock || liveUser.protected) : Boolean(m.isAdmin);
       const canDelete = (perms.canDeleteOthers && !targetProtected) || m.uid === me.uid;
 
-      let actionBtns = "";
+      let actionBtns = REACTION_CHOICES.map(em =>
+        `<button class="msg-act-btn" onclick="toggleReaction('${m.id}', '${em}')" title="React ${em}">${em}</button>`
+      ).join("");
+      actionBtns += `<button class="msg-act-btn" onclick="startReplyToMessage('${m.id}')">Reply</button>`;
       if (canEdit) actionBtns += `<button class="msg-act-btn" onclick="editTrustedMessage('${m.id}')">Edit</button>`;
       if (canDelete) actionBtns += `<button class="msg-act-btn del-btn" onclick="deleteChatMessage('${m.id}')">Delete</button>`;
-      const actionHtml = actionBtns ? `<div class="msg-actions">${actionBtns}</div>` : "";
+      const actionHtml = `<div class="msg-actions">${actionBtns}</div>`;
+
+      const replyRefHtml = hasReply
+        ? `<div class="msg-reply-ref" onclick="jumpToMessage('${escapeHTML(m.replyTo.id)}')" title="Click to jump to replied message">
+            <span>↩</span>
+            <strong>${escapeHTML(m.replyTo.author || "Message")}:</strong>
+            <span class="msg-reply-snippet">${escapeHTML(m.replyTo.text || "")}</span>
+          </div>`
+        : "";
+
+      const rxEntries = Object.entries(m.reactions || {}).filter(([, uMap]) => uMap && Object.keys(uMap).length > 0);
+      const reactionsHtml = rxEntries.length
+        ? `<div class="msg-reactions">${rxEntries.map(([em, uMap]) => {
+            const count = Object.keys(uMap).length;
+            const iReacted = Boolean(uMap[me.uid]);
+            return `<button class="reaction-pill ${iReacted ? 'reacted' : ''}" onclick="toggleReaction('${m.id}', '${em}')">${em} <span>${count}</span></button>`;
+          }).join("")}</div>`
+        : "";
 
       const formattedBody = formatMentionsHTML(escapeHTML(m.text));
 
       if (isGroupStart) {
         const adminBadge = m.isAdmin ? `<span class="badge-dev">ADMIN</span>` : "";
-        const aiBadge = m.isAiReply ? `<span class="badge-ai">✨ GEMINI AI</span>` : "";
+        const aiBadge = m.isAiReply ? `<span class="badge-ai">✨ NETNINE ASSISTANT</span>` : "";
         const devBadge = !m.isAdmin && !m.isAiReply && showDev ? `<span class="badge-dev">💻 DEV</span>` : "";
         const shieldBadge = !m.isAdmin && !m.isAiReply && showShield ? `<span class="badge-shielded">🛡️ SHIELDED</span>` : "";
         const trustedBadge = !m.isAdmin && !m.isAiReply && showTrusted ? `<span class="badge-trusted">⭐ TRUSTED</span>` : "";
+        const unlimBadge = !m.isAdmin && !m.isAiReply && showUnlimitedAi ? `<span class="badge-unlim">⚡ UNLIMITED AI</span>` : "";
         const anywhereBadge = !m.isAdmin && !m.isAiReply && showAnywhere ? `<span class="badge-anywhere">🌐 CHAT ANYWHERE</span>` : "";
 
         html += `
-          <div class="msg-row msg-group-start ${isMentioned ? 'msg-mentioned' : ''} ${m.isAiReply ? 'msg-ai-reply' : ''}">
+          <div id="msg-row-${m.id}" class="msg-row msg-group-start ${isMentioned ? 'msg-mentioned' : ''} ${m.isAiReply ? 'msg-ai-reply' : ''}">
             ${actionHtml}
             <div class="msg-avatar" style="background:${m.isAdmin ? '#5865f2' : (m.isAiReply ? '#00a8fc' : getAvatarColor(m.authorUser))}">
               ${m.isAiReply ? '✨' : escapeHTML(displayName.slice(0, 2).toUpperCase())}
             </div>
+            ${replyRefHtml}
             <div class="msg-header">
               <span class="msg-author" style="${m.isAdmin ? 'color:#949cf7;' : (m.isAiReply ? 'color:#7ce8ff;' : '')}">${escapeHTML(displayName)}</span>
               ${adminBadge}
@@ -2580,17 +2852,20 @@ Thank you for reading the rules!!!`;
               ${devBadge}
               ${shieldBadge}
               ${trustedBadge}
+              ${unlimBadge}
               ${anywhereBadge}
               ${rankBadge}
               <span class="msg-time">${timeStr}</span>
             </div>
             <div class="msg-text">${formattedBody}</div>
+            ${reactionsHtml}
           </div>`;
       } else {
         html += `
-          <div class="msg-row ${isMentioned ? 'msg-mentioned' : ''} ${m.isAiReply ? 'msg-ai-reply' : ''}">
+          <div id="msg-row-${m.id}" class="msg-row ${isMentioned ? 'msg-mentioned' : ''} ${m.isAiReply ? 'msg-ai-reply' : ''}">
             ${actionHtml}
             <div class="msg-text">${formattedBody}</div>
+            ${reactionsHtml}
           </div>`;
       }
       lastUid = m.uid;
@@ -2605,7 +2880,7 @@ Thank you for reading the rules!!!`;
     const sidebar = document.getElementById("members-sidebar");
     const now = Date.now();
     const allApproved = Object.values(state.users || {}).filter(u =>
-      u.status === "approved" && !u.deletedByAdmin && (!u.pendingDeletionUntil || u.pendingDeletionUntil <= now)
+      u.status === "approved" && !u.deletedByAdmin && !u.isOneTimeToken && (!u.pendingDeletionUntil || u.pendingDeletionUntil <= now)
     );
     const srvMembers = srv.id === "srv_netnine"
       ? allApproved
@@ -2621,7 +2896,8 @@ Thank you for reading the rules!!!`;
       const showDev = u.isDev && u.showDev !== false;
       const showShield = u.protected && u.showShield !== false;
       const showTrusted = u.trusted && u.showTrusted !== false;
-      const icons = `${showDev ? '💻' : ''}${showShield ? '🛡️' : ''}${showTrusted ? '⭐' : ''}${u.chatAnywhereGranted && u.chatAnywhere ? '🌐' : ''}`;
+      const showUnlim = u.unlimitedAi && u.showUnlimitedAi !== false;
+      const icons = `${showDev ? '💻' : ''}${showShield ? '🛡️' : ''}${showTrusted ? '⭐' : ''}${showUnlim ? '⚡' : ''}${u.chatAnywhereGranted && u.chatAnywhere ? '🌐' : ''}`;
       const clickAttr = (myPerms.canKickMute || myPerms.manage) ? `onclick="openMemberModal('${u.uid}')"` : "";
       const dotClass = pres === "online" ? "dot-online" : (pres === "away" ? "dot-away" : "dot-offline");
       return `

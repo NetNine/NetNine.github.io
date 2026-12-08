@@ -157,7 +157,10 @@ jobs:
 
               await fbSet(`aiQueue/${job.id}`, null);
 
-              const user = await fbGet(`users/${job.uid}`);
+              const isAdminJob = job.uid === "ADMIN";
+              const user = isAdminJob
+                ? { uid: "ADMIN", username: "admin", status: "approved", unlimitedAi: true }
+                : await fbGet(`users/${job.uid}`);
               if (!user || user.status !== "approved" || user.deletedByAdmin || user.aiBlocked) {
                 continue;
               }
@@ -174,7 +177,7 @@ jobs:
               const safePrompt = filterProfanity(String(job.prompt).trim().slice(0, maxChars), blockedWords);
               if (!safePrompt) continue;
 
-              const bypass = Boolean(user.isDev || user.protected);
+              const bypass = Boolean(user.unlimitedAi);
               const maxPrompts = Math.max(1, Number(user.aiCustomMaxPrompts) || Number(system.aiMaxPrompts) || 1);
               const windowMins = Math.max(1, Number(user.aiCustomWindowMinutes) || Number(system.aiWindowMinutes) || 30);
               const windowMs = windowMins * 60000;
@@ -185,17 +188,18 @@ jobs:
                 const denyId = `ai_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
                 await fbSet(`messages/${job.srvId}/${job.chId}/${denyId}`, {
                   id: denyId,
-                  uid: "GEMINI_AI",
-                  authorDisplay: "Gemini AI",
-                  authorUser: "gemini",
+                  uid: "NETNINE_AI",
+                  authorDisplay: "NetNine Assistant",
+                  authorUser: "assistant",
                   isAiReply: true,
+                  replyTo: job.sourceMsgId ? { id: job.sourceMsgId, author: user.displayName || user.username, text: `/ai ${safePrompt}`.slice(0, 80) } : null,
                   text: `@${user.username} Rate limit exceeded (${maxPrompts} prompt per ${windowMins}m).`,
                   ts: Date.now()
                 });
                 continue;
               }
 
-              if (!bypass) {
+              if (!bypass && !isAdminJob) {
                 await fbSet(`users/${user.uid}/aiPromptTimestamps`, [...recentTs, Date.now()]);
               }
 
@@ -206,10 +210,11 @@ jobs:
                 const replyId = `ai_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
                 await fbSet(`messages/${job.srvId}/${job.chId}/${replyId}`, {
                   id: replyId,
-                  uid: "GEMINI_AI",
-                  authorDisplay: "Gemini AI",
-                  authorUser: "gemini",
+                  uid: "NETNINE_AI",
+                  authorDisplay: "NetNine Assistant",
+                  authorUser: "assistant",
                   isAiReply: true,
+                  replyTo: job.sourceMsgId ? { id: job.sourceMsgId, author: user.displayName || user.username, text: `/ai ${safePrompt}`.slice(0, 80) } : null,
                   text: `@${user.username} ${cleanReply}`,
                   ts: Date.now()
                 });
@@ -217,11 +222,11 @@ jobs:
                 const errId = `ai_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
                 await fbSet(`messages/${job.srvId}/${job.chId}/${errId}`, {
                   id: errId,
-                  uid: "GEMINI_AI",
-                  authorDisplay: "Gemini AI",
-                  authorUser: "gemini",
+                  uid: "NETNINE_AI",
+                  authorDisplay: "NetNine Assistant",
+                  authorUser: "assistant",
                   isAiReply: true,
-                  text: `@${user.username} Gemini AI error: ${err.message}`,
+                  text: `@${user.username} NetNine Assistant error: ${err.message}`,
                   ts: Date.now()
                 });
               }

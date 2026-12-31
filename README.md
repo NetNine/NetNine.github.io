@@ -1,0 +1,1 @@
+this is almost entirely ai generated but I made it with AI so that I could quickly make this project as a discord clone for school that deosnt need a proxy so it worked and I'm probably not going to update it again. If you find security flaws pls tell me because AI made this. ok byeee!
